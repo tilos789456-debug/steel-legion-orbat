@@ -1,0 +1,114 @@
+{
+  "members": [
+    {
+      "id": 1,
+      "name": "Commander Reynolds",
+      "role": "Commanding Officer",
+      "rank": "Colonel",
+      "group_name": "HQ Command",
+      "parent_id": null,
+      "specialisations": ["Status: Active", "Callsign: Warlord-6"],
+      "placed_at": "2025-01-15T10:00:00Z"
+    },
+    {
+      "id": 2,
+      "name": "Captain Mitchell",
+      "role": "Executive Officer",
+      "rank": "Captain",
+      "group_name": "HQ Command",
+      "parent_id": 1,
+      "specialisations": ["Status: Active", "Callsign: Warlord-5"],
+      "placed_at": "2025-01-15T10:00:00Z"
+    },
+    {
+      "id": 3,
+      "name": "1 Air Troop",
+      "role": "Air Operations",
+      "rank": "",
+      "group_name": "Air Force",
+      "parent_id": 1,
+      "specialisations": ["Structure Node"],
+      "placed_at": null
+    },
+    {
+      "id": 4,
+      "name": "Lt. Harrison",
+      "role": "Spearhead Lead",
+      "rank": "Lieutenant",
+      "group_name": "Spearhead",
+      "parent_id": 3,
+      "specialisations": ["Status: Active", "Callsign: Spearhead-1"],
+      "placed_at": "2025-02-01T14:30:00Z"
+    },
+    {
+      "id": 5,
+      "name": "Sgt. Vega",
+      "role": "Pilot",
+      "rank": "Sergeant",
+      "group_name": "Spearhead",
+      "parent_id": 3,
+      "specialisations": ["Status: Active", "Callsign: Spearhead-2"],
+      "placed_at": "2025-02-01T14:30:00Z"
+    },
+    {
+      "id": 6,
+      "name": "",
+      "role": "Pilot",
+      "rank": "",
+      "group_name": "Spearhead",
+      "parent_id": 3,
+      "specialisations": ["Status: Vacant"],
+      "placed_at": null
+    },
+    {
+      "id": 7,
+      "name": "1 Mobility Troop",
+      "role": "Ground Operations",
+      "rank": "",
+      "group_name": "Ground Force",
+      "parent_id": 1,
+      "specialisations": ["Structure Node"],
+      "placed_at": null
+    },
+    {
+      "id": 8,
+      "name": "Lt. Cross",
+      "role": "Warlord Lead",
+      "rank": "Lieutenant",
+      "group_name": "Warlord",
+      "parent_id": 7,
+      "specialisations": ["Status: Active", "Callsign: Warlord-1"],
+      "placed_at": "2025-01-20T09:00:00Z"
+    },
+    {
+      "id": 9,
+      "name": "Cpl. Hayes",
+      "role": "Squad Leader",
+      "rank": "Corporal",
+      "group_name": "Warlord",
+      "parent_id": 7,
+      "specialisations": ["Status: Active", "Callsign: Warlord-2"],
+      "placed_at": "2025-01-25T11:00:00Z"
+    },
+    {
+      "id": 10,
+      "name": "Pvt. Chen",
+      "role": "Rifleman",
+      "rank": "Private",
+      "group_name": "Warlord",
+      "parent_id": 7,
+      "specialisations": ["Status: Active"],
+      "placed_at": "2025-02-10T08:00:00Z"
+    },
+    {
+      "id": 11,
+      "name": "",
+      "role": "Medic",
+      "rank": "",
+      "group_name": "Warlord",
+      "parent_id": 7,
+      "specialisations": ["Status: Vacant"],
+      "placed_at": null
+    }
+  ]
+}
