@@ -1,0 +1,2018 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>Steel Legion ORBAT</title>
+		<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+		<link rel="stylesheet" href="/static/style.css">
+	</head>
+	<body class="bg-dark text-light">
+		<nav class="sl-navbar mb-4">
+			<div class="container-fluid">
+				<a class="sl-brand" href="/">
+					<img class="sl-brand-logo" src="/static/images/steel-legion-logo.svg" alt="Steel Legion insignia">
+					<div class="sl-brand-text">
+						<span class="sl-brand-title">Steel Legion</span>
+						<span class="sl-brand-subtitle">Operational Command</span>
+					</div>
+				</a>
+				<div class="sl-nav-links">
+					<a class="sl-nav-link active" href="/">ORBAT</a>
+					<a class="sl-nav-link" href="/admin">Admin</a>
+				</div>
+			</div>
+		</nav>
+
+		<main class="orbat-shell">
+			<div id="toast-container" style="position:fixed;top:1rem;right:1rem;z-index:1080"></div>
+
+			<header class="orbat-header" aria-labelledby="orbatHeading">
+				<div class="header-primary">
+					<p class="header-kicker">Order of Battle</p>
+					<h1 class="header-title" id="orbatHeading">Steel Legion Operational Roster</h1>
+					<p class="header-summary">Live structure for detachments, instructors, and command staff. Drag to pan, scroll to zoom, or use keyboard navigation to explore.</p>
+					<div class="header-actions">
+						<a class="header-action-link" href="#chartStage">Skip to chart</a>
+						<div class="header-admin-slot d-none" id="heroAdminButtonWrap">
+							<a class="btn btn-sm btn-outline-light" id="heroAdminButton" href="/admin">Open Admin</a>
+						</div>
+					</div>
+					<div class="header-legend" aria-label="Status legend">
+						<span class="legend-label">Status legend</span>
+						<div class="legend-tags">
+							<span class="legend-item node-status node-status-active">Active</span>
+							<span class="legend-item node-status node-status-vacant">Vacant</span>
+							<span class="legend-item node-status node-status-pending">Pending</span>
+							<span class="legend-item node-status node-status-closed">Reserved</span>
+						</div>
+					</div>
+				</div>
+				<aside class="orbat-status" id="orbatStatus" aria-live="polite">
+					<div class="status-content">
+						<div class="status-metrics">
+							<div class="status-metric">
+								<span class="metric-label">Personnel</span>
+								<span class="metric-value" id="slot-active">0</span>
+							</div>
+							<div class="status-metric">
+								<span class="metric-label">Updated</span>
+								<span class="metric-value" id="last-updated">-</span>
+							</div>
+						</div>
+						<p class="status-note">Scroll to pan, hold Ctrl while scrolling to zoom. Tab or arrow keys jump between units.</p>
+					</div>
+				</aside>
+			</header>
+
+			<div id="command-overview" class="command-overview d-none"></div>
+			<section class="chart-stage" id="chartStage">
+				<div id="chartWrap" class="org-chart"></div>
+				<div class="chart-controls" id="chartControls" aria-label="Chart controls">
+					<button type="button" class="fab-btn" id="ctrlZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+					<button type="button" class="fab-btn" id="ctrlZoomOut" title="Zoom out" aria-label="Zoom out">−</button>
+					<button type="button" class="fab-btn" id="ctrlFit" title="Fit to screen" aria-label="Fit to screen">⤢</button>
+					<button type="button" class="fab-btn" id="ctrlSearch" aria-expanded="false" title="Search" aria-label="Toggle search">🔍</button>
+				</div>
+				<div class="chart-search-popover" id="chartSearchPopover" hidden>
+					<input type="search" class="form-control form-control-sm" id="chartSearch" placeholder="Search name, role, tag" autocomplete="off">
+					<div class="chart-search-actions">
+						<button type="button" class="btn btn-sm btn-light" id="chartSearchSubmit">Go</button>
+						<button type="button" class="btn btn-sm btn-secondary" id="chartSearchClear">Clear</button>
+					</div>
+					<div class="chart-search-status" id="chartSearchStatus" role="status" aria-live="polite"></div>
+				</div>
+			</section>
+		</main>
+
+		<div class="modal fade" id="memberModal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-lg modal-dialog-centered">
+				<div class="modal-content bg-dark text-light">
+					<div class="modal-header">
+						<h5 class="modal-title" id="memberModalTitle">Member</h5>
+						<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+					</div>
+					<div class="modal-body" id="memberModalBody">Loading...</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+						<a id="memberModalAdmin" class="btn btn-primary" href="/admin">Open Admin</a>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="modal fade" id="chartEditModal" tabindex="-1" aria-hidden="true">
+			<div class="modal-dialog modal-lg modal-dialog-centered">
+				<div class="modal-content bg-dark text-light">
+					<div class="modal-header">
+						<h5 class="modal-title" id="chartEditTitle">Edit Slot</h5>
+						<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+					</div>
+					<div class="modal-body">
+						<form id="chartEditForm">
+							<input type="hidden" name="id" id="chartEditId">
+							<ul class="nav nav-tabs" role="tablist">
+								<li class="nav-item" role="presentation"><button class="nav-link active" id="tab-details" data-bs-toggle="tab" data-bs-target="#pane-details" type="button" role="tab">Details</button></li>
+								<li class="nav-item" role="presentation"><button class="nav-link" id="tab-placement" data-bs-toggle="tab" data-bs-target="#pane-placement" type="button" role="tab">Placement</button></li>
+								<li class="nav-item" role="presentation"><button class="nav-link" id="tab-notes" data-bs-toggle="tab" data-bs-target="#pane-notes" type="button" role="tab">Notes</button></li>
+							</ul>
+							<div class="tab-content pt-3">
+								<div class="tab-pane fade show active" id="pane-details" role="tabpanel" aria-labelledby="tab-details">
+									<div class="row g-3">
+										<div class="col-12">
+											<label class="form-label" for="chartEditName">Display name</label>
+											<input class="form-control" type="text" id="chartEditName" name="name" placeholder="e.g. Sgt. Mason Vega" required>
+										</div>
+										<div class="col-md-6">
+											<label class="form-label" for="chartEditRole">Role</label>
+											<select class="form-control" id="chartEditRole" name="role"></select>
+										</div>
+										<div class="col-md-6">
+											<label class="form-label" for="chartEditRank">Rank</label>
+											<select class="form-control" id="chartEditRank" name="rank"></select>
+										</div>
+									</div>
+								</div>
+								<div class="tab-pane fade" id="pane-placement" role="tabpanel" aria-labelledby="tab-placement">
+									<div class="row g-3">
+										<div class="col-md-6">
+											<label class="form-label" for="chartEditGroup">Operational group</label>
+											<input class="form-control" type="text" id="chartEditGroup" name="group_name" placeholder="Optional grouping">
+										</div>
+										<div class="col-md-6">
+											<label class="form-label" for="chartEditParent">Parent unit</label>
+											<input class="form-control mb-2" type="text" id="chartEditParentFilter" placeholder="Filter units...">
+											<select class="form-control" id="chartEditParent" name="parent_id"><option value="">No parent</option></select>
+										</div>
+									</div>
+								</div>
+								<div class="tab-pane fade" id="pane-notes" role="tabpanel" aria-labelledby="tab-notes">
+									<div class="mb-3">
+										<label class="form-label" for="chartEditTags">Tags / status</label>
+										<input class="form-control" type="text" id="chartEditTags" name="specialisations" placeholder="Comma separated e.g. Status: Active, Callsign: Alpha">
+										<div class="form-text">Quick examples: Status: Active • Status: Leave • Callsign: Alpha • Training: Medic</div>
+									</div>
+									<div>
+										<label class="form-label" for="chartEditProfile">Profile notes</label>
+										<textarea class="form-control" id="chartEditProfile" name="profile" rows="4" placeholder="Optional background or notes"></textarea>
+									</div>
+								</div>
+							</div>
+						</form>
+					</div>
+					<div class="modal-footer">
+						<div class="me-auto small-muted" id="chartEditStatusText"></div>
+						<button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Cancel</button>
+						<button type="submit" form="chartEditForm" class="btn btn-primary" id="chartEditSave">Save changes</button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+		<script>
+			const DOM = {
+				chartStage: null,
+				chartWrap: null,
+				commandOverview: null,
+				lastUpdated: null,
+				slotActive: null,
+				heroAdminButtonWrap: null,
+				heroAdminButton: null,
+				chartToolbar: null,
+				chartSearch: null,
+				chartSearchClear: null,
+				chartCollapseAll: null,
+				chartExpandAll: null,
+				chartEditModal: null,
+				chartEditForm: null,
+				chartEditTitle: null,
+				chartEditName: null,
+				chartEditGroup: null,
+				chartEditParent: null,
+				chartEditRole: null,
+				chartEditRank: null,
+				chartEditStatusText: null,
+				chartEditTags: null,
+				chartEditProfile: null,
+				chartEditSave: null,
+				chartSearchStatus: null,
+				chartResetView: null
+			};
+
+			const chartState = {
+				blockMap: new Map(),
+				collapsed: new Set(),
+				forestIndex: new Map(),
+				initialized: false,
+				// pan & zoom state (zoom handled by autoScaleChart scale; pan handled here)
+				panX: 0,
+				panY: 0,
+				scale: 1,
+				isPanning: false,
+				panStartX: 0,
+				panStartY: 0,
+				panDirty: false,
+				zoomDirty: false,
+				justPanned: false,
+				searchPopover: null,
+				searchButton: null
+			};
+
+			const adminState = {
+				enabled: false,
+				checking: false,
+				roles: [],
+				ranks: [],
+				trainings: [],
+				modal: null
+			};
+
+			document.addEventListener('DOMContentLoaded', () => {
+				DOM.chartStage = document.getElementById('chartStage');
+				DOM.chartWrap = document.getElementById('chartWrap');
+				if (DOM.chartWrap) {
+					DOM.chartWrap.setAttribute('role', 'tree');
+					DOM.chartWrap.setAttribute('aria-label', 'Command structure');
+				}
+				DOM.commandOverview = document.getElementById('command-overview');
+				DOM.lastUpdated = document.getElementById('last-updated');
+				DOM.slotActive = document.getElementById('slot-active');
+				DOM.heroAdminButtonWrap = document.getElementById('heroAdminButtonWrap');
+				DOM.heroAdminButton = document.getElementById('heroAdminButton');
+				DOM.chartToolbar = document.getElementById('chartToolbar');
+				DOM.chartSearch = document.getElementById('chartSearch');
+				DOM.chartSearchClear = document.getElementById('chartSearchClear');
+				DOM.chartSearchStatus = document.getElementById('chartSearchStatus');
+				DOM.chartResetView = document.getElementById('chartResetView');
+				DOM.chartCollapseAll = document.getElementById('chartCollapseAll');
+				DOM.chartExpandAll = document.getElementById('chartExpandAll');
+				DOM.chartEditModal = document.getElementById('chartEditModal');
+				DOM.chartEditForm = document.getElementById('chartEditForm');
+				DOM.chartEditTitle = document.getElementById('chartEditTitle');
+				DOM.chartEditName = document.getElementById('chartEditName');
+				DOM.chartEditGroup = document.getElementById('chartEditGroup');
+				DOM.chartEditParent = document.getElementById('chartEditParent');
+				DOM.chartEditParentFilter = document.getElementById('chartEditParentFilter');
+				DOM.chartEditRole = document.getElementById('chartEditRole');
+				DOM.chartEditRank = document.getElementById('chartEditRank');
+				DOM.chartEditStatusText = document.getElementById('chartEditStatusText');
+				DOM.chartEditTags = document.getElementById('chartEditTags');
+				DOM.chartEditProfile = document.getElementById('chartEditProfile');
+				DOM.chartEditSave = document.getElementById('chartEditSave');
+
+				// Floating controls
+				const btnIn = document.getElementById('ctrlZoomIn');
+				const btnOut = document.getElementById('ctrlZoomOut');
+				const btnFit = document.getElementById('ctrlFit');
+				const btnSearch = document.getElementById('ctrlSearch');
+				const popover = document.getElementById('chartSearchPopover');
+				const btnSearchSubmit = document.getElementById('chartSearchSubmit');
+				DOM.chartSearch = document.getElementById('chartSearch');
+				DOM.chartSearchClear = document.getElementById('chartSearchClear');
+				DOM.chartSearchStatus = document.getElementById('chartSearchStatus');
+				chartState.searchPopover = popover || null;
+				chartState.searchButton = btnSearch || null;
+				if (DOM.chartSearch) DOM.chartSearch.addEventListener('input', handleChartSearch);
+				if (DOM.chartSearch)
+					DOM.chartSearch.addEventListener('keydown', ev => {
+						if (ev.key === 'Enter') {
+							ev.preventDefault();
+							applySearch();
+							closeSearchPopover();
+						}
+						if (ev.key === 'Escape') {
+							ev.preventDefault();
+							closeSearchPopover();
+						}
+					});
+				if (DOM.chartSearchClear) DOM.chartSearchClear.addEventListener('click', () => {
+					clearChartSearch();
+					DOM.chartSearch?.focus();
+				});
+				if (btnSearchSubmit) btnSearchSubmit.addEventListener('click', () => {
+					applySearch();
+					closeSearchPopover();
+				});
+				if (btnIn) btnIn.addEventListener('click', () => zoomChart(1.1));
+				if (btnOut) btnOut.addEventListener('click', () => zoomChart(1 / 1.1));
+				if (btnFit) btnFit.addEventListener('click', () => {
+					resetPan();
+					autoScaleChart(true);
+				});
+				if (btnSearch) btnSearch.addEventListener('click', () => {
+					if (!popover) return;
+					if (popover.hidden === false) {
+						closeSearchPopover();
+						return;
+					}
+					popover.hidden = false;
+					btnSearch.setAttribute('aria-expanded', 'true');
+					setTimeout(() => DOM.chartSearch?.focus(), 0);
+				});
+				if (DOM.chartEditForm) DOM.chartEditForm.addEventListener('submit', handleChartEditSubmit);
+				if (DOM.chartEditParentFilter && DOM.chartEditParent) {
+					DOM.chartEditParentFilter.addEventListener('input', () => {
+						const q = (DOM.chartEditParentFilter.value || '').toLowerCase().trim();
+						Array.from(DOM.chartEditParent.options).forEach((opt, idx) => {
+							if (idx === 0) return; // keep "No parent"
+							const txt = (opt.textContent || '').toLowerCase();
+							opt.hidden = q ? !txt.includes(q) : false;
+						});
+					});
+				}
+
+				if (DOM.chartEditModal) {
+					adminState.modal = new bootstrap.Modal(DOM.chartEditModal, { keyboard: true });
+					DOM.chartEditModal.addEventListener('hidden.bs.modal', () => {
+						DOM.chartEditForm?.reset();
+						setChartEditStatus('');
+					});
+				}
+
+				renderEmptyChart('Loading ORBAT...');
+				initOrbat();
+				detectAdmin();
+				// Drag-to-pan and zoom interactions on chart stage
+				if (DOM.chartStage) {
+					DOM.chartStage.addEventListener('pointerdown', onPointerDown);
+					window.addEventListener('pointermove', onPointerMove);
+					window.addEventListener('pointerup', onPointerUp);
+					DOM.chartStage.addEventListener('wheel', onWheelZoom, { passive: false });
+					// Prevent text selection while panning
+					DOM.chartStage.addEventListener('dragstart', ev => ev.preventDefault());
+					// Suppress context menu within chart area for smoother right-click panning
+					DOM.chartStage.addEventListener('contextmenu', ev => ev.preventDefault());
+				}
+				document.addEventListener('click', handleSearchPopoverBlur);
+				// No global keybinds per request
+				// Restore view state: collapsed nodes and search query
+				try {
+					const savedCollapsed = JSON.parse(sessionStorage.getItem('ORBAT_COLLAPSED') || '[]');
+					if (Array.isArray(savedCollapsed)) savedCollapsed.forEach(id => {
+						if (id == null) return;
+						chartState.collapsed.add(String(id));
+					});
+					const savedSearch = sessionStorage.getItem('ORBAT_SEARCH') || '';
+					if (DOM.chartSearch && savedSearch) {
+						DOM.chartSearch.value = savedSearch;
+					}
+				} catch {}
+				window.openMemberModal = openMemberModal;
+				window.highlightNode = highlightNode;
+				window.resetChartView = resetChartView;
+				let resizeTimer;
+				window.addEventListener('resize', () => {
+					clearTimeout(resizeTimer);
+					resizeTimer = setTimeout(autoScaleChart, 150);
+				});
+			});
+
+			function parseRawTags(item) {
+				if (!item) return [];
+				if (Array.isArray(item.specialisations)) return item.specialisations;
+				if (!item.specialisations) return [];
+				return String(item.specialisations).split(',').map(str => str.trim()).filter(Boolean);
+			}
+
+			function deriveSlotMeta(item) {
+				const rawTags = parseRawTags(item);
+				const statusTag = rawTags.find(tag => tag.toLowerCase().startsWith('status:'));
+				const statusValue = statusTag ? statusTag.split(':')[1]?.trim().toLowerCase() : '';
+				const structureTag = rawTags.some(tag => tag.toLowerCase() === 'structure node');
+				let normalized = statusValue;
+				if (!normalized) {
+					// Heuristic: if there's a person or a display name on the slot, consider it filled/active.
+					// Only mark as structure when there are truly no personnel attributes and tag indicates structure.
+					if (structureTag) {
+						normalized = 'structure';
+					} else if (item.person || item.name || item.rank || item.role || item.rank_name || item.role_name) {
+						normalized = 'filled';
+					} else {
+						normalized = item.placed_at ? 'filled' : 'open';
+					}
+				}
+				const labelMap = {
+					filled: 'Active',
+					open: 'Vacant',
+					pending: 'Pending',
+					closed: 'Closed',
+					structure: 'Structure'
+				};
+				const classMap = {
+					filled: 'active',
+					open: 'vacant',
+					pending: 'pending',
+					closed: 'closed',
+					structure: 'structure'
+				};
+				const textColorMap = {
+					filled: 'text-success',
+					open: 'text-warning',
+					pending: 'text-info',
+					closed: 'text-muted',
+					structure: 'text-info'
+				};
+				const detailMap = {
+					filled: 'Assigned billet',
+					open: 'Slot available',
+					pending: 'Awaiting confirmation',
+					closed: 'Archived slot',
+					structure: 'Structure node'
+				};
+				return {
+					statusKey: normalized,
+					statusLabel: labelMap[normalized] || 'Active',
+					statusClass: classMap[normalized] || 'active',
+					statusTextClass: textColorMap[normalized] || 'text-success',
+					statusDetail: detailMap[normalized] || 'Assigned billet',
+					isStructure: normalized === 'structure',
+					isActive: normalized === 'filled',
+					isVacant: normalized === 'open',
+					isPending: normalized === 'pending',
+					isClosed: normalized === 'closed'
+				};
+			}
+
+			function buildForest(nodes) {
+				const byId = new Map();
+				const roots = [];
+				nodes.forEach(original => {
+					const clone = Object.assign({}, original);
+					clone.children = [];
+					byId.set(clone.id, clone);
+				});
+				// Attach nodes to parents in the same order they were received from the server
+				nodes.forEach(original => {
+					const node = byId.get(original.id);
+					if (!node) return;
+					const parentId = node.parent_id;
+					if (parentId && byId.has(parentId)) {
+						byId.get(parentId).children.push(node);
+					} else {
+						roots.push(node);
+					}
+				});
+				// Preserve original order coming from server to avoid unexpected shuffles
+				attachParentRefs(roots, null);
+				return roots;
+			}
+
+			function attachParentRefs(nodes, parent) {
+				nodes.forEach(node => {
+					node._parent = parent || null;
+					if (node.children && node.children.length) attachParentRefs(node.children, node);
+				});
+			}
+
+			function pruneDisplayForest(nodes, parent = null) {
+				const result = [];
+				(nodes || []).forEach(node => {
+					node._parent = parent || null;
+					let prunedChildren = pruneDisplayForest(node.children || [], node);
+					node.children = prunedChildren;
+					const meta = node._meta || deriveSlotMeta(node);
+					const hasChildren = prunedChildren && prunedChildren.length > 0;
+					
+					// Flatten single-child chains: if this is a structure/container with only one child, skip it
+					if (hasChildren && prunedChildren.length === 1) {
+						const onlyChild = prunedChildren[0];
+						const childMeta = onlyChild._meta || deriveSlotMeta(onlyChild);
+						// If parent is structure and has one child, collapse it
+						if (meta.isStructure || node._isGroupContainer || node._isVirtualGroup) {
+							onlyChild._parent = parent || null;
+							result.push(onlyChild);
+							return;
+						}
+					}
+					
+					// Identify containers (e.g., Weasel/Claymore/Sections) even if they are structure-only
+					const isGroupContainer = meta.isStructure && hasChildren;
+					if (isGroupContainer) {
+						// Keep the group container so it lays out children beneath it
+						node._isGroupContainer = true;
+						result.push(node);
+						return;
+					}
+					// Drop non-active nodes that aren't containers; bubble up their children
+					const shouldFlatten = (meta.isVacant || meta.isPending || meta.isClosed || meta.isStructure);
+					if (shouldFlatten) {
+						prunedChildren.forEach(child => { child._parent = parent || null; });
+						result.push(...prunedChildren);
+					} else {
+						result.push(node);
+					}
+				});
+				return result;
+			}
+
+			// Build lightweight grouping containers so shared groups render together.
+			function organizeGroupContainers(nodes) {
+				let groupIdCounter = 0;
+				const normalizeGroupLabel = value => {
+					if (!value) return '';
+					const label = String(value).trim();
+					if (!label) return '';
+					const lower = label.toLowerCase();
+					if (
+						lower === 'ungrouped' ||
+						lower === 'unassigned' ||
+						lower === 'unassigned members' ||
+						lower === 'misc' ||
+						lower === 'miscellaneous' ||
+						lower === 'n/a' ||
+						lower === 'none'
+					) {
+						return '';
+					}
+					return label;
+				};
+
+				const getPreferredLabel = node => {
+					return normalizeGroupLabel(
+						node?.group_name ||
+						node?.name ||
+						node?.unit_name ||
+						node?.unit ||
+						node?.role ||
+						''
+					);
+				};
+
+				const getDisplayOrder = node => {
+					const name = (node?.name || '').toLowerCase();
+					const group = (node?.group_name || node?.group || '').toLowerCase();
+					const role = (node?.role || '').toLowerCase();
+					const combined = `${name} ${group} ${role}`;
+					if (combined.includes('command support')) return 1;
+					if (combined.includes('1 air troop') || combined.includes('spearhead')) return 2;
+					if (combined.includes('1 mobility troop') || combined.includes('warlord')) return 3;
+					if (combined.includes('helicopter') || combined.includes('avalanche')) return 4;
+					return 99;
+				};
+
+				const createVirtualGroupContainer = (parent, label, members) => {
+					groupIdCounter += 1;
+					const parentKey = parent && parent.id != null ? String(parent.id) : 'root';
+					const container = {
+						id: `group-${parentKey}-${groupIdCounter}`,
+						name: label,
+						role: '',
+						rank: '',
+						group_name: '',
+						children: [],
+						_parent: parent || null,
+						_meta: {
+							statusKey: 'structure',
+							statusLabel: 'Group',
+							statusClass: 'structure',
+							statusTextClass: 'text-info',
+							statusDetail: 'Grouping container',
+							isStructure: true,
+							isActive: false,
+							isVacant: false,
+							isPending: false,
+							isClosed: false
+						},
+						_isGroupContainer: true,
+						_isVirtualGroup: true
+					};
+					members.forEach(member => {
+						container.children.push(member);
+						member._parent = container;
+						member._withinVirtualGroup = true;
+					});
+					return container;
+				};
+
+				const walk = node => {
+					if (!node || !node.children || !node.children.length) return;
+					node.children.forEach(child => walk(child));
+					const groupBuckets = new Map();
+					const normalizedParentLabel = getPreferredLabel(node);
+					node.children.forEach(child => {
+						if (!child || child._isGroupContainer) return;
+						const meta = child._meta || deriveSlotMeta(child);
+						if (meta.isStructure && child.children && child.children.length) return;
+						const label = normalizeGroupLabel(child.group_name || child.group || child.unit_name || child.unit);
+						if (!label) return;
+						if (label === normalizedParentLabel) return;
+						const bucket = groupBuckets.get(label) || [];
+						bucket.push(child);
+						groupBuckets.set(label, bucket);
+					});
+					if (!groupBuckets.size) return;
+					if (groupBuckets.size === 1) {
+						const [[label, bucket]] = Array.from(groupBuckets.entries());
+						if (!bucket || bucket.length <= 1) return;
+						if (label === normalizedParentLabel) return;
+					}
+					let changed = false;
+					const seen = new Set();
+					const newChildren = [];
+					node.children.forEach(child => {
+						const label = normalizeGroupLabel(child.group_name || child.group || child.unit_name || child.unit);
+						const bucket = label ? groupBuckets.get(label) : null;
+						if (bucket && bucket.length > 1) {
+							if (seen.has(label)) return;
+							const container = createVirtualGroupContainer(node, label, bucket);
+							newChildren.push(container);
+							seen.add(label);
+							changed = true;
+							return;
+						}
+						child._parent = node;
+						newChildren.push(child);
+					});
+					if (changed) {
+						// Sort children by display order
+						newChildren.sort((a, b) => getDisplayOrder(a) - getDisplayOrder(b));
+						node.children = newChildren;
+					}
+				};
+
+				(nodes || []).forEach(node => walk(node));
+			}
+
+			function flattenForest(nodes) {
+				const output = [];
+				const walk = node => {
+					output.push(node);
+					(node.children || []).forEach(child => walk(child));
+				};
+				(nodes || []).forEach(node => walk(node));
+				return output;
+			}
+
+			function indexForest(nodes) {
+				const index = new Map();
+				const walk = node => {
+					if (node.id != null) {
+						const key = String(node.id);
+						index.set(key, node);
+					}
+					if (node.children && node.children.length) node.children.forEach(child => walk(child));
+				};
+				nodes.forEach(node => walk(node));
+				return index;
+			}
+
+			function aggregateSlotCounts(nodes) {
+				const totals = { total: 0, active: 0, vacant: 0, pending: 0, closed: 0 };
+				nodes.forEach(node => {
+					const meta = node._meta || deriveSlotMeta(node);
+					if (meta.isStructure) return;
+					totals.total += 1;
+					if (meta.isActive) totals.active += 1;
+					else if (meta.isVacant) totals.vacant += 1;
+					else if (meta.isPending) totals.pending += 1;
+					else if (meta.isClosed) totals.closed += 1;
+				});
+				return totals;
+			}
+
+			function updateHeaderStats(counts) {
+				const value = Number(counts.active || counts.total || 0).toLocaleString();
+				if (DOM.slotActive) DOM.slotActive.textContent = value;
+				updateLastUpdated();
+			}
+
+			function computeTotalsForNode(node) {
+				const totals = { total: 0, active: 0, vacant: 0, pending: 0, closed: 0 };
+				const stack = [node];
+				while (stack.length) {
+					const current = stack.pop();
+					const meta = current._meta || deriveSlotMeta(current);
+					if (!meta.isStructure) {
+						totals.total += 1;
+						if (meta.isActive) totals.active += 1;
+						else if (meta.isVacant) totals.vacant += 1;
+						else if (meta.isPending) totals.pending += 1;
+						else if (meta.isClosed) totals.closed += 1;
+					}
+					if (current.children && current.children.length) {
+						current.children.forEach(child => stack.push(child));
+					}
+				}
+				return totals;
+			}
+
+			function renderCommandOverview() {
+				if (!DOM.commandOverview) return;
+				DOM.commandOverview.innerHTML = '';
+				DOM.commandOverview.classList.add('d-none');
+			}
+
+			function renderChart(forest) {
+				if (!DOM.chartWrap) return;
+				const displayForest = Array.isArray(forest) ? forest : [];
+				chartState.blockMap = new Map();
+				chartState.forestIndex = indexForest(displayForest);
+				const shouldDefaultCollapse = !chartState.initialized;
+				const shouldForceFit = !chartState.initialized;
+				const staleCollapsed = [];
+				chartState.collapsed.forEach(id => {
+					if (!chartState.forestIndex.has(String(id))) staleCollapsed.push(id);
+				});
+				staleCollapsed.forEach(id => chartState.collapsed.delete(id));
+				if (!displayForest.length) {
+					renderEmptyChart('No active personnel currently listed.');
+					chartState.initialized = true;
+					return;
+				}
+				DOM.chartWrap.innerHTML = '';
+				const frag = document.createDocumentFragment();
+				displayForest.forEach(node => {
+					frag.appendChild(buildChartNode(node));
+				});
+				DOM.chartWrap.appendChild(frag);
+				// Initialize roving tabindex: first focusable becomes tab stop
+				initRovingTabindex();
+				if (shouldDefaultCollapse) {
+					const walk = (node, depth) => {
+						if (depth >= 3 && node.id != null && node.children && node.children.length) {
+							chartState.collapsed.add(String(node.id));
+						}
+						(node.children || []).forEach(child => walk(child, depth + 1));
+					};
+					displayForest.forEach(root => walk(root, 0));
+				}
+				chartState.collapsed.forEach(id => setNodeCollapsed(id, true));
+				// Do not auto-apply saved search on initial render to avoid greying everything
+				applySearch({ preventScroll: true, highlightOnly: true });
+				autoScaleChart(shouldForceFit);
+				drawConnectors();
+				chartState.initialized = true;
+			}
+
+			function normalizeDisplayLabel(label) {
+				if (!label) return label;
+				let formatted = label.replace(/"([^"]+)"/g, '“$1”');
+				formatted = formatted.replace(/\b([A-Z])([A-Z]+)\b/g, (match, first, rest) => `${first}${rest.toLowerCase()}`);
+				formatted = formatted.replace(/\b([a-z])([a-z]+)\b/g, (m, first, rest) => `${first.toUpperCase()}${rest}`);
+				return formatted;
+			}
+
+			function shouldInlineChild(parent, child) {
+				if (!parent || !child) return false;
+				const parentName = (parent.name || parent.person?.name || '').trim().toLowerCase();
+				const childName = (child.name || child.person?.name || '').trim().toLowerCase();
+				if (!parentName || !childName) return false;
+				if (parentName !== childName) return false;
+				if (child.children && child.children.length) return false;
+				return true;
+			}
+
+			function buildChartNode(node) {
+				const block = document.createElement('div');
+				block.className = 'chart-node-block';
+				const nodeKey = node.id != null ? String(node.id) : null;
+				if (nodeKey) block.dataset.nodeId = nodeKey;
+				const meta = node._meta || deriveSlotMeta(node);
+				const isGroupContainer = Boolean(node._isGroupContainer);
+				const rawRole = node.role || node.role_name || node.person?.role || '';
+				const displayRole = rawRole ? normalizeDisplayLabel(rawRole) : '';
+				let displayName = node.name || node.person?.name || displayRole || 'Unnamed';
+				if (displayName) displayName = normalizeDisplayLabel(displayName);
+				const displayRank =
+					node.rank ||
+					node.rank_name ||
+					node.rank_short ||
+					node.person?.rank?.short ||
+					node.person?.rank?.name ||
+					'';
+				const displayGroupRaw = node._withinVirtualGroup ? '' : (node.group_name || node.group || node.unit_name || node.unit || '');
+				const displayGroup = displayGroupRaw ? normalizeDisplayLabel(displayGroupRaw) : '';
+				const depth = (() => { let d = 1; let p = node._parent; while (p) { d++; p = p._parent; } return d; })();
+
+				const orgNode = document.createElement('div');
+				orgNode.className = 'org-node';
+				if (meta.statusClass) orgNode.classList.add(`status-${meta.statusClass}`);
+				if (isGroupContainer) orgNode.classList.add('is-group');
+				if (node._isVirtualGroup) {
+					orgNode.classList.add('is-virtual-group');
+					orgNode.setAttribute('role', 'group');
+				}
+				if (nodeKey) orgNode.dataset.nodeId = nodeKey;
+				orgNode.setAttribute('role', 'treeitem');
+				orgNode.setAttribute('aria-level', String(depth));
+				const tooltipParts = [];
+				if (displayName) tooltipParts.push(displayName);
+				if (displayRole) tooltipParts.push(displayRole);
+				if (displayRank) tooltipParts.push(displayRank);
+				if (!meta.isStructure && meta.statusLabel) tooltipParts.push(meta.statusLabel);
+				if (tooltipParts.length) orgNode.title = tooltipParts.join(' | ');
+				if (node.id && !isGroupContainer) {
+					orgNode.classList.add('is-clickable');
+					orgNode.setAttribute('tabindex', '-1');
+					orgNode.setAttribute('aria-label', `View details for ${node.name || node.role || 'slot'}`);
+					orgNode.addEventListener('click', (ev) => {
+						if (chartState.justPanned) {
+							// Ignore click immediately after a pan to avoid accidental opens
+							chartState.justPanned = false;
+							return;
+						}
+						openMemberModal(node.id);
+					});
+					orgNode.addEventListener('keydown', event => {
+						const key = event.key;
+						if (key === 'Enter' || key === ' ') {
+							event.preventDefault();
+							openMemberModal(node.id);
+						}
+						// Keyboard navigation: Arrow keys
+						if (key === 'ArrowDown') {
+							event.preventDefault();
+							// Focus first child if expanded
+							const block = orgNode.closest('.chart-node-block');
+							if (!block) return;
+							if (block.classList.contains('collapsed')) return;
+							const childrenWrap = block.querySelector(':scope > .chart-children');
+							if (childrenWrap && childrenWrap.children.length) {
+								const firstChildBlock = childrenWrap.children[0].querySelector('.org-node');
+								if (firstChildBlock) firstChildBlock.focus();
+							}
+						} else if (key === 'ArrowUp') {
+							event.preventDefault();
+							// Focus parent
+							const block = orgNode.closest('.chart-node-block');
+							if (!block) return;
+							const parentBlock = block.parentElement.closest('.chart-node-block');
+							if (parentBlock) {
+								const parentNode = parentBlock.querySelector('.org-node');
+								if (parentNode) parentNode.focus();
+							}
+						} else if (key === 'ArrowRight') {
+							event.preventDefault();
+							// Focus next sibling
+							const block = orgNode.closest('.chart-node-block');
+							if (!block) return;
+							const parentChildren = block.parentElement?.children;
+							if (!parentChildren) return;
+							let found = false;
+							for (let i = 0; i < parentChildren.length; i++) {
+								if (parentChildren[i] === block) {
+									found = true;
+									if (i + 1 < parentChildren.length) {
+										const nextNode = parentChildren[i + 1].querySelector('.org-node');
+										if (nextNode) nextNode.focus();
+									}
+									break;
+								}
+							}
+						} else if (key === 'ArrowLeft') {
+							event.preventDefault();
+							// Focus previous sibling
+							const block = orgNode.closest('.chart-node-block');
+							if (!block) return;
+							const parentChildren = block.parentElement?.children;
+							if (!parentChildren) return;
+							for (let i = 0; i < parentChildren.length; i++) {
+								if (parentChildren[i] === block && i > 0) {
+									const prevNode = parentChildren[i - 1].querySelector('.org-node');
+									if (prevNode) prevNode.focus();
+									break;
+								}
+							}
+						} else if (key === 'Home') {
+							event.preventDefault();
+							// Focus first sibling
+							const block = orgNode.closest('.chart-node-block');
+							if (!block) return;
+							const parentChildren = block.parentElement?.children;
+							if (!parentChildren) return;
+							if (parentChildren.length > 0) {
+								const firstNode = parentChildren[0].querySelector('.org-node');
+								if (firstNode) firstNode.focus();
+							}
+						} else if (key === 'End') {
+							event.preventDefault();
+							// Focus last sibling
+							const block = orgNode.closest('.chart-node-block');
+							if (!block) return;
+							const parentChildren = block.parentElement?.children;
+							if (!parentChildren) return;
+							if (parentChildren.length > 0) {
+								const lastNode = parentChildren[parentChildren.length - 1].querySelector('.org-node');
+								if (lastNode) lastNode.focus();
+							}
+						} else if (key === 'c' && (event.ctrlKey || event.metaKey)) {
+							// Ctrl+C: collapse/expand
+							event.preventDefault();
+							const block = orgNode.closest('.chart-node-block');
+							if (!block) return;
+							const nodeId = block.dataset.nodeId;
+							if (nodeId) toggleNode(nodeId);
+						}
+					});
+				}
+
+				if (displayRole) {
+					const roleLabel = document.createElement('div');
+					roleLabel.className = 'node-role';
+					roleLabel.textContent = displayRole;
+					roleLabel.dataset.searchSource = displayRole;
+					orgNode.appendChild(roleLabel);
+				}
+
+				const header = document.createElement('div');
+				header.className = 'node-header';
+				const rawChildren = Array.isArray(node.children) ? node.children.slice() : [];
+				const inlineChildren = rawChildren.filter(child => shouldInlineChild(node, child));
+				const inlineSet = new Set(inlineChildren);
+				const renderChildren = rawChildren.filter(child => !inlineSet.has(child));
+
+				if (inlineChildren.length) {
+					const inlineWrap = document.createElement('div');
+					inlineWrap.className = 'node-inline-roles';
+					const maxDisplay = 2;
+					const displayChildren = inlineChildren.slice(0, maxDisplay);
+					const remainingCount = inlineChildren.length - maxDisplay;
+					
+					displayChildren.forEach(child => {
+						const childKey = child.id != null ? String(child.id) : null;
+						const inlineBtn = document.createElement('button');
+						inlineBtn.type = 'button';
+						inlineBtn.className = 'node-inline-role';
+						const pieces = [];
+						const roleNameRaw = child.role || child.role_name || child.person?.role || '';
+						const roleName = roleNameRaw ? normalizeDisplayLabel(roleNameRaw) : '';
+						if (roleName) pieces.push(roleName);
+						const groupName = child.group_name || child.group || '';
+						if (groupName && groupName !== displayGroup) pieces.push(groupName);
+						inlineBtn.textContent = pieces.join(' • ') || 'Additional role';
+						if (childKey) inlineBtn.dataset.nodeId = childKey;
+						inlineBtn.addEventListener('click', ev => {
+							ev.stopPropagation();
+							if (child.id != null) openMemberModal(child.id);
+						});
+						inlineBtn.addEventListener('keydown', event => {
+							if (event.key === 'Enter' || event.key === ' ') {
+								event.preventDefault();
+								if (child.id != null) openMemberModal(child.id);
+							}
+						});
+						inlineWrap.appendChild(inlineBtn);
+						if (childKey) chartState.blockMap.set(childKey, block);
+					});
+					
+					if (remainingCount > 0) {
+						const moreBtn = document.createElement('button');
+						moreBtn.type = 'button';
+						moreBtn.className = 'node-inline-role';
+						moreBtn.textContent = `+${remainingCount} more role${remainingCount > 1 ? 's' : ''}`;
+						moreBtn.title = inlineChildren.slice(maxDisplay).map(c => c.role || c.name).join(', ');
+						moreBtn.addEventListener('click', ev => {
+							ev.stopPropagation();
+							if (inlineChildren[maxDisplay]?.id != null) openMemberModal(inlineChildren[maxDisplay].id);
+						});
+						inlineWrap.appendChild(moreBtn);
+						inlineChildren.slice(maxDisplay).forEach(child => {
+							const childKey = child.id != null ? String(child.id) : null;
+							if (childKey) chartState.blockMap.set(childKey, block);
+						});
+					}
+					
+					orgNode.appendChild(inlineWrap);
+				}
+
+				if (renderChildren.length && node.id != null) {
+					block.classList.add('has-children');
+					if (!block.id) block.id = 'block-' + node.id;
+					const toggle = document.createElement('button');
+					toggle.type = 'button';
+					toggle.className = 'chart-collapse';
+					toggle.setAttribute('aria-label', 'Collapse children');
+					toggle.setAttribute('aria-expanded', 'true');
+					toggle.setAttribute('aria-controls', block.id);
+					toggle.innerHTML = '<span class=\"collapse-icon\">&minus;</span>';
+					toggle.addEventListener('click', ev => {
+						ev.stopPropagation();
+						toggleNode(node.id);
+					});
+					header.appendChild(toggle);
+					orgNode.setAttribute('aria-expanded', 'true');
+				}
+				const name = document.createElement('div');
+				name.className = 'node-name';
+				name.textContent = displayName;
+				name.dataset.searchSource = displayName;
+				header.appendChild(name);
+				orgNode.appendChild(header);
+
+				if (displayRank) {
+					const rank = document.createElement('div');
+					rank.className = 'node-rank-badge';
+					rank.textContent = displayRank;
+					rank.dataset.searchSource = displayRank;
+					orgNode.appendChild(rank);
+				}
+
+				if (displayGroup) {
+					const group = document.createElement('div');
+					group.className = 'node-group';
+					group.textContent = displayGroup;
+					group.dataset.searchSource = displayGroup;
+					orgNode.appendChild(group);
+				}
+
+				if (!meta.isStructure) {
+					const status = document.createElement('div');
+					const statusClass = meta.statusClass || 'active';
+					status.className = `node-status node-status-${statusClass}`;
+					status.textContent = meta.statusLabel || 'Active';
+					orgNode.appendChild(status);
+				}
+
+				if (adminState.enabled && node.id) {
+					const adminTools = document.createElement('div');
+					adminTools.className = 'node-admin-tools';
+					const editBtn = document.createElement('button');
+					editBtn.type = 'button';
+					editBtn.className = 'node-admin-btn';
+					editBtn.title = 'Edit slot';
+					editBtn.setAttribute('aria-label', 'Edit slot');
+					editBtn.textContent = 'Edit';
+					editBtn.addEventListener('click', ev => {
+						ev.stopPropagation();
+						ev.preventDefault();
+						openChartEdit(node.id);
+					});
+					adminTools.appendChild(editBtn);
+					orgNode.appendChild(adminTools);
+				}
+
+				block.appendChild(orgNode);
+
+				if (renderChildren.length) {
+					const link = document.createElement('div');
+					link.className = 'chart-link';
+					block.appendChild(link);
+					const childrenWrap = document.createElement('div');
+					childrenWrap.className = 'chart-children';
+					if (isGroupContainer) block.classList.add('block-group');
+					if (node._isVirtualGroup) block.classList.add('block-virtual-group');
+					renderChildren.forEach(child => {
+						childrenWrap.appendChild(buildChartNode(child));
+					});
+					block.appendChild(childrenWrap);
+				}
+
+				if (nodeKey) chartState.blockMap.set(nodeKey, block);
+
+				return block;
+			}
+
+			function toggleNode(id) {
+				if (id == null) return;
+				const key = String(id);
+				const block = chartState.blockMap.get(key);
+				if (!block) return;
+				const isCollapsed = block.dataset.collapsed === '1';
+				setNodeCollapsed(key, !isCollapsed);
+			}
+
+			function setNodeCollapsed(id, collapsed) {
+				if (id == null) return;
+				const key = String(id);
+				const block = chartState.blockMap.get(key);
+				if (!block) return;
+				const childrenWrap = block.querySelector(':scope > .chart-children');
+				if (!childrenWrap) return;
+				const link = block.querySelector(':scope > .chart-link');
+				const toggle = block.querySelector(':scope > .org-node .chart-collapse');
+				const orgNode = block.querySelector(':scope > .org-node');
+				block.dataset.collapsed = collapsed ? '1' : '0';
+				block.classList.toggle('collapsed', collapsed);
+				childrenWrap.classList.toggle('collapsed', collapsed);
+				if (link) link.classList.toggle('collapsed', collapsed);
+				if (toggle) {
+					toggle.setAttribute('aria-expanded', String(!collapsed));
+					toggle.setAttribute('aria-label', collapsed ? 'Expand children' : 'Collapse children');
+					toggle.innerHTML = collapsed ? '<span class="collapse-icon">+</span>' : '<span class="collapse-icon">&minus;</span>';
+				}
+				if (orgNode) {
+					orgNode.setAttribute('aria-expanded', String(!collapsed));
+				}
+				if (collapsed) chartState.collapsed.add(key);
+				else chartState.collapsed.delete(key);
+				try { sessionStorage.setItem('ORBAT_COLLAPSED', JSON.stringify(Array.from(chartState.collapsed))); } catch {}
+				autoScaleChart();
+				drawConnectors();
+			}
+
+			function collapseAllNodes(preserveRoot = false) {
+				chartState.blockMap.forEach((block, key) => {
+					const lookupKey = String(key);
+					const node = chartState.forestIndex.get(lookupKey);
+					if (!node || !node.children || !node.children.length) return;
+					if (preserveRoot && !node._parent) {
+						setNodeCollapsed(lookupKey, false);
+						return;
+					}
+					setNodeCollapsed(lookupKey, true);
+				});
+				applySearch({ preventScroll: true });
+				autoScaleChart();
+				drawConnectors();
+			}
+
+			function expandAllNodes() {
+				chartState.blockMap.forEach((block, key) => {
+					const lookupKey = String(key);
+					const node = chartState.forestIndex.get(lookupKey);
+					if (!node || !node.children || !node.children.length) return;
+					setNodeCollapsed(lookupKey, false);
+				});
+				chartState.collapsed.clear();
+				applySearch({ preventScroll: true });
+				autoScaleChart();
+				drawConnectors();
+			}
+
+			function ensureNodeExpanded(node) {
+				let current = node;
+				while (current && current._parent) {
+					setNodeCollapsed(current._parent.id, false);
+					current = current._parent;
+				}
+			}
+
+			function escapeRegExp(string) {
+				return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+			}
+
+			function buildSearchHighlightFragment(text, query) {
+				const fragment = document.createDocumentFragment();
+				if (!query) {
+					fragment.appendChild(document.createTextNode(text));
+					return fragment;
+				}
+				const regex = new RegExp(`(${escapeRegExp(query)})`, 'ig');
+				let lastIndex = 0;
+				let match;
+				while ((match = regex.exec(text)) !== null) {
+					if (match.index > lastIndex) {
+						fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+					}
+					const mark = document.createElement('mark');
+					mark.className = 'search-highlight';
+					mark.textContent = match[0];
+					fragment.appendChild(mark);
+					lastIndex = match.index + match[0].length;
+				}
+				if (lastIndex < text.length) {
+					fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
+				}
+				return fragment;
+			}
+
+			function updateNodeSearchHighlight(block, query, highlighted) {
+				const targets = block.querySelectorAll('[data-search-source]');
+				targets.forEach(el => {
+					const original = el.dataset.searchSource || '';
+					if (!query || !highlighted) {
+						el.textContent = original;
+						return;
+					}
+					el.replaceChildren(buildSearchHighlightFragment(original, query));
+				});
+			}
+
+			function applySearch(options = {}) {
+				const rawQuery = (DOM.chartSearch?.value || '').trim();
+				const query = rawQuery.toLowerCase();
+				const preventScroll = Boolean(options.preventScroll);
+				const highlightOnly = Boolean(options.highlightOnly);
+				const matches = [];
+				if (query) {
+					chartState.forestIndex.forEach(node => {
+						const haystack = [
+							node.name,
+							node.role,
+							node.rank,
+							node.group_name,
+							parseRawTags(node).join(' ')
+						]
+							.filter(Boolean)
+							.join(' ')
+							.toLowerCase();
+						if (haystack.includes(query)) matches.push(node);
+					});
+				}
+				const matchedIds = new Set(matches.filter(node => node.id != null).map(node => String(node.id)));
+				chartState.blockMap.forEach((block, id) => {
+					const orgNode = block.querySelector(':scope > .org-node');
+					const isMatch = matchedIds.has(String(id));
+					block.classList.toggle('search-hit', !!query && isMatch);
+					// Do not mute non-matches; only add highlight to matches
+					block.classList.remove('search-muted');
+					if (orgNode) orgNode.classList.remove('org-node-muted');
+					updateNodeSearchHighlight(block, query, !!query && isMatch);
+				});
+				if (matches.length) {
+					matches.forEach(node => ensureNodeExpanded(node));
+					const stale = [];
+					chartState.collapsed.forEach(collapsedId => {
+						if (!chartState.forestIndex.has(String(collapsedId))) stale.push(collapsedId);
+					});
+					stale.forEach(collapsedId => chartState.collapsed.delete(collapsedId));
+					if (!preventScroll) {
+						const focusNode = matches.find(node => node.id != null);
+						if (focusNode) {
+							const firstBlock = chartState.blockMap.get(String(focusNode.id));
+							if (firstBlock) {
+								firstBlock.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+								const orgNode = firstBlock.querySelector('.org-node');
+								if (orgNode) orgNode.focus();
+								if (DOM.chartSearchStatus) {
+									DOM.chartSearchStatus.textContent += ' (focus moved to first match)';
+								}
+							}
+						}
+					}
+				}
+				if (!query) {
+					chartState.blockMap.forEach(block => {
+						block.classList.remove('search-hit', 'search-muted');
+						const orgNode = block.querySelector(':scope > .org-node');
+						if (orgNode) orgNode.classList.remove('org-node-muted');
+					});
+				}
+				try { sessionStorage.setItem('ORBAT_SEARCH', rawQuery); } catch {}
+				if (DOM.chartSearchStatus) {
+					DOM.chartSearchStatus.textContent = '';
+					DOM.chartSearchStatus.classList.remove('has-results', 'no-results');
+					DOM.chartSearchStatus.setAttribute('aria-live', 'polite');
+					if (query) {
+						if (matches.length) {
+							const label = matches.length === 1 ? '1 result' : `${matches.length} results`;
+							DOM.chartSearchStatus.textContent = rawQuery ? `${label} for "${rawQuery}"` : label;
+							DOM.chartSearchStatus.classList.add('has-results');
+						} else {
+							DOM.chartSearchStatus.textContent = rawQuery ? `No matches for "${rawQuery}"` : 'No matches';
+							DOM.chartSearchStatus.classList.add('no-results');
+						}
+					}
+				}
+			}
+
+			function handleChartSearch() {
+				applySearch();
+			}
+
+			function clearChartSearch() {
+				if (DOM.chartSearch) DOM.chartSearch.value = '';
+				applySearch({ preventScroll: true });
+			}
+
+			function closeSearchPopover() {
+				if (chartState.searchPopover) chartState.searchPopover.hidden = true;
+				if (chartState.searchButton) chartState.searchButton.setAttribute('aria-expanded', 'false');
+			}
+
+			function handleSearchPopoverBlur(ev) {
+				const popover = chartState.searchPopover;
+				if (!popover || popover.hidden) return;
+				const btn = chartState.searchButton;
+				if (popover.contains(ev.target) || (btn && btn.contains(ev.target))) return;
+				closeSearchPopover();
+			}
+
+			function resetChartView() {
+				expandAllNodes();
+				clearChartSearch();
+				closeSearchPopover();
+				try { sessionStorage.removeItem('ORBAT_COLLAPSED'); } catch {}
+				// Reset pan/zoom state and fit to screen
+				resetPan();
+				chartState.zoomDirty = false;
+				chartState.scale = 1;
+				autoScaleChart(true);
+			}
+
+			function renderEmptyChart(message) {
+				if (!DOM.chartWrap) return;
+				DOM.chartWrap.innerHTML = `<div class="empty-state">
+					<div class="mb-2">${message}</div>
+					<button type="button" class="btn btn-sm btn-outline-light" id="emptyReloadBtn">Reload</button>
+				</div>`;
+				const reloadBtn = document.getElementById('emptyReloadBtn');
+				if (reloadBtn) reloadBtn.addEventListener('click', () => initOrbat());
+				chartState.panX = 0;
+				chartState.panY = 0;
+				chartState.panDirty = false;
+				chartState.zoomDirty = false;
+				chartState.scale = 1;
+				if (DOM.chartWrap) DOM.chartWrap.style.transform = 'translate(0px, 0px) scale(1)';
+				if (DOM.chartWrap) {
+					const old = DOM.chartWrap.querySelector('svg.chart-connectors');
+					if (old) old.remove();
+					DOM.chartWrap.classList.remove('has-svg-connectors');
+				}
+				if (DOM.chartStage) DOM.chartStage.style.height = 'auto';
+			}
+
+			function updateLastUpdated() {
+				if (!DOM.lastUpdated) return;
+				if (!window._lastOrbatFetch) {
+					DOM.lastUpdated.textContent = '-';
+					return;
+				}
+				const diffMs = Date.now() - window._lastOrbatFetch.getTime();
+				const minutes = Math.floor(diffMs / 60000);
+				let label;
+				if (minutes < 1) label = 'moments ago';
+				else if (minutes === 1) label = '1 minute ago';
+				else if (minutes < 60) label = `${minutes} minutes ago`;
+				else {
+					const hours = Math.floor(minutes / 60);
+					if (hours === 1) label = '1 hour ago';
+					else if (hours < 24) label = `${hours} hours ago`;
+					else label = window._lastOrbatFetch.toLocaleString();
+				}
+				DOM.lastUpdated.textContent = label;
+			}
+
+			function highlightNode(id) {
+				if (!DOM.chartWrap) return;
+				const key = String(id);
+				const nodeMeta = chartState.forestIndex.get(key);
+				if (nodeMeta) ensureNodeExpanded(nodeMeta);
+				applySearch({ preventScroll: true });
+				const target = DOM.chartWrap.querySelector(`[data-node-id="${key}"]`);
+				if (!target) return;
+				DOM.chartWrap.querySelectorAll('.org-node').forEach(el => el.classList.remove('org-node-hit'));
+				target.classList.add('org-node-hit');
+				target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+				setTimeout(() => target.classList.remove('org-node-hit'), 2500);
+			}
+
+			let autoScaleFrame = null;
+			function applyTransform() {
+				if (!DOM.chartWrap || !DOM.chartStage) return;
+				const scale = chartState.scale || 1;
+				DOM.chartWrap.style.transformOrigin = '0 0';
+				DOM.chartWrap.style.transform = `translate(${chartState.panX}px, ${chartState.panY}px) scale(${scale})`;
+				const scaledHeight = DOM.chartWrap.scrollHeight * scale;
+				if (scaledHeight) DOM.chartStage.style.height = `${Math.ceil(scaledHeight + 64)}px`;
+				const bgOffsetX = -(chartState.panX || 0) * 0.25;
+				const bgOffsetY = -(chartState.panY || 0) * 0.25;
+				DOM.chartStage.style.setProperty('--chart-bg-x', `${bgOffsetX}px`);
+				DOM.chartStage.style.setProperty('--chart-bg-y', `${bgOffsetY}px`);
+				DOM.chartStage.style.setProperty('--chart-bg-scale', `${scale}`);
+			}
+
+			function autoScaleChart(forceFit = false) {
+				if (!DOM.chartStage || !DOM.chartWrap) return;
+				if (autoScaleFrame) cancelAnimationFrame(autoScaleFrame);
+				autoScaleFrame = requestAnimationFrame(() => {
+					DOM.chartWrap.style.transform = 'translate(0px, 0px) scale(1)';
+					DOM.chartStage.style.height = '';
+					const stageWidth = DOM.chartStage.clientWidth;
+					const stageHeight = DOM.chartStage.clientHeight;
+					const contentWidth = DOM.chartWrap.scrollWidth;
+					const contentHeight = DOM.chartWrap.scrollHeight;
+					if (!stageWidth || !contentWidth) {
+						applyTransform();
+						return;
+					}
+					// Calculate scale to fit both width and height with padding
+					const padding = 80;
+					const scaleX = stageWidth / (contentWidth + padding);
+					const scaleY = stageHeight / (contentHeight + padding);
+					const tentative = Math.min(scaleX, scaleY);
+					const minScale = stageWidth <= 768 ? 0.35 : 0.5;
+					const fittedScale = Math.max(minScale, Math.min(1, tentative));
+					const shouldAdjustScale = forceFit || !chartState.zoomDirty;
+					if (shouldAdjustScale) {
+						chartState.scale = fittedScale;
+						chartState.zoomDirty = false;
+					}
+					const scale = chartState.scale || fittedScale || 1;
+					const centeredX = (stageWidth - contentWidth * scale) / 2;
+					const centeredY = Math.max(20, (stageHeight - contentHeight * scale) / 2);
+					if (forceFit || (!chartState.panDirty && !chartState.isPanning)) {
+						chartState.panX = isFinite(centeredX) ? centeredX : 0;
+						chartState.panY = isFinite(centeredY) ? centeredY : 20;
+						chartState.panDirty = false;
+					}
+					applyTransform();
+				});
+			}
+
+			// SVG connectors for document-style lines
+			function ensureConnectorLayer() {
+				if (!DOM.chartWrap) return null;
+				let svg = DOM.chartWrap.querySelector('svg.chart-connectors');
+				if (!svg) {
+					svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+					svg.classList.add('chart-connectors');
+					svg.setAttribute('aria-hidden', 'true');
+					svg.style.position = 'absolute';
+					svg.style.inset = '0';
+					svg.style.pointerEvents = 'none';
+					svg.style.mixBlendMode = 'screen';
+					DOM.chartWrap.prepend(svg);
+					DOM.chartWrap.classList.add('has-svg-connectors');
+					const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+					const glow = document.createElementNS('http://www.w3.org/2000/svg', 'filter');
+					glow.setAttribute('id', 'connectorGlow');
+					glow.setAttribute('filterUnits', 'userSpaceOnUse');
+					glow.innerHTML = '<feGaussianBlur stdDeviation="3" result="coloredBlur"/><feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>';
+					defs.appendChild(glow);
+					svg.appendChild(defs);
+				}
+				return svg;
+			}
+
+			function clearConnectors() {
+				const svg = ensureConnectorLayer();
+				if (!svg) return;
+				Array.from(svg.querySelectorAll('line')).forEach(line => line.remove());
+			}
+
+			function drawConnectors() {
+				if (!DOM.chartWrap) return;
+				const svg = ensureConnectorLayer();
+				if (!svg) return;
+				clearConnectors();
+				const wrapRect = DOM.chartWrap.getBoundingClientRect();
+				const stroke = 'rgba(148, 197, 255, 0.55)';
+				const sw = 2.2;
+				function addLine(x1, y1, x2, y2) {
+					const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+					ln.setAttribute('x1', String(x1));
+					ln.setAttribute('y1', String(y1));
+					ln.setAttribute('x2', String(x2));
+					ln.setAttribute('y2', String(y2));
+					ln.setAttribute('stroke', stroke);
+					ln.setAttribute('stroke-width', String(sw));
+					ln.setAttribute('stroke-linecap', 'round');
+					ln.setAttribute('filter', 'url(#connectorGlow)');
+					svg.appendChild(ln);
+				}
+				// Iterate all parent blocks with visible children
+				chartState.blockMap.forEach(block => {
+					if (!block || block.classList.contains('collapsed')) return;
+					const childrenWrap = block.querySelector(':scope > .chart-children');
+					if (!childrenWrap || childrenWrap.classList.contains('collapsed')) return;
+					const childBlocks = Array.from(childrenWrap.children).filter(el => el.classList?.contains('chart-node-block') && !el.classList.contains('collapsed'));
+					if (!childBlocks.length) return;
+					const parentNode = block.querySelector(':scope > .org-node');
+					if (!parentNode) return;
+					const pRect = parentNode.getBoundingClientRect();
+					const parentCX = pRect.left + pRect.width / 2 - wrapRect.left;
+					const parentBottom = pRect.bottom - wrapRect.top;
+					const childRects = childBlocks.map(cb => {
+						const n = cb.querySelector(':scope > .org-node');
+						if (!n) return null;
+						const r = n.getBoundingClientRect();
+						return { cx: r.left + r.width / 2 - wrapRect.left, top: r.top - wrapRect.top };
+					}).filter(Boolean);
+					if (!childRects.length) return;
+					const minTop = Math.min(...childRects.map(r => r.top));
+					if (childRects.length === 1) {
+						// Single child: draw one clean vertical line with tiny gutters
+						const c = childRects[0];
+						addLine(parentCX, parentBottom + 6, parentCX, c.top - 6);
+					} else {
+						// Multiple children: draw vertical from parent to a midline, then across and down
+						const midY = Math.max(parentBottom + 8, minTop - 10);
+						const minCX = Math.min(...childRects.map(r => r.cx));
+						const maxCX = Math.max(...childRects.map(r => r.cx));
+						addLine(parentCX, parentBottom, parentCX, midY);
+						addLine(minCX, midY, maxCX, midY);
+						childRects.forEach(r => addLine(r.cx, midY, r.cx, r.top));
+					}
+				});
+			}
+
+// Roving tabindex utilities: keep only one node tabbable
+function initRovingTabindex() {
+	if (!DOM.chartWrap) return;
+	const nodes = Array.from(DOM.chartWrap.querySelectorAll('.org-node.is-clickable'));
+	if (!nodes.length) return;
+	nodes.forEach((el, i) => el.setAttribute('tabindex', i === 0 ? '0' : '-1'));
+	DOM.chartWrap.addEventListener('focusin', e => {
+		const t = e.target;
+		if (!(t instanceof HTMLElement)) return;
+		if (!t.classList.contains('org-node')) return;
+		nodes.forEach(el => el.setAttribute('tabindex', '-1'));
+		t.setAttribute('tabindex', '0');
+	}, { passive: true });
+}
+
+// Redraw connectors on resize (debounced)
+let _resizeTimer = 0;
+window.addEventListener('resize', () => {
+	if (_resizeTimer) clearTimeout(_resizeTimer);
+	_resizeTimer = window.setTimeout(() => {
+		autoScaleChart(false);
+		drawConnectors();
+	}, 120);
+});
+
+			function zoomChart(factor, centerX, centerY) {
+				if (!DOM.chartStage || !DOM.chartWrap) return;
+				const prevScale = chartState.scale || 1;
+				const baseFactor = Math.max(0.1, factor);
+				let nextScale = prevScale * baseFactor;
+				nextScale = Math.min(1.6, Math.max(0.4, nextScale));
+				const rect = DOM.chartStage.getBoundingClientRect();
+				const cx = centerX ?? rect.width / 2;
+				const cy = centerY ?? rect.height / 2;
+				const dx = cx - chartState.panX;
+				const dy = cy - chartState.panY;
+				const scaleRatio = nextScale / (prevScale || 1);
+				chartState.panX = cx - dx * scaleRatio;
+				chartState.panY = cy - dy * scaleRatio;
+				chartState.scale = nextScale;
+				chartState.zoomDirty = true;
+				chartState.panDirty = true;
+				applyTransform();
+			}
+
+			function resetPan() {
+				chartState.panX = 0;
+				chartState.panY = 0;
+				chartState.panDirty = false;
+			}
+
+			let panRAF = 0;
+			function scheduleTransform() {
+				if (panRAF) return;
+				panRAF = requestAnimationFrame(() => {
+					applyTransform();
+					drawConnectors();
+					panRAF = 0;
+				});
+			}
+
+			function onPointerDown(ev) {
+				if (!DOM.chartStage || !DOM.chartWrap) return;
+				// Allow primary/secondary/middle buttons and touch
+				if (ev.pointerType === 'mouse' && ev.button !== 0 && ev.button !== 1 && ev.button !== 2) return;
+				// Don't pan when clicking on interactive elements
+				if (ev.target.closest('.chart-collapse, .node-admin-btn, .node-admin-tools, .chart-controls, .chart-search-popover, .fab-btn, .chart-search-actions')) return;
+				chartState.isPanning = true;
+				DOM.chartStage.setPointerCapture(ev.pointerId);
+				chartState.panStartX = ev.clientX - chartState.panX;
+				chartState.panStartY = ev.clientY - chartState.panY;
+				chartState.panDirty = true;
+				DOM.chartStage.classList.add('is-panning');
+				ev.preventDefault();
+			}
+
+			function onPointerMove(ev) {
+				if (!chartState.isPanning) return;
+				chartState.panX = ev.clientX - chartState.panStartX;
+				chartState.panY = ev.clientY - chartState.panStartY;
+				scheduleTransform();
+			}
+
+			function onPointerUp(ev) {
+				if (!chartState.isPanning) return;
+				chartState.isPanning = false;
+				try { DOM.chartStage.releasePointerCapture(ev.pointerId); } catch {}
+				DOM.chartStage.classList.remove('is-panning');
+				// Flag that we just panned; next click should be ignored
+				chartState.justPanned = true;
+				setTimeout(() => (chartState.justPanned = false), 120);
+			}
+
+			function onWheelZoom(ev) {
+				if (!DOM.chartStage || !DOM.chartWrap) return;
+				const wantsZoom = ev.ctrlKey || ev.metaKey;
+				if (wantsZoom) {
+					ev.preventDefault();
+					const rect = DOM.chartStage.getBoundingClientRect();
+					const centerX = ev.clientX - rect.left;
+					const centerY = ev.clientY - rect.top;
+					const factor = ev.deltaY < 0 ? 1.08 : 1 / 1.08;
+					zoomChart(factor, centerX, centerY);
+					return;
+				}
+				ev.preventDefault();
+				const lineMode = typeof WheelEvent !== 'undefined' ? WheelEvent.DOM_DELTA_LINE : 1;
+				const pageMode = typeof WheelEvent !== 'undefined' ? WheelEvent.DOM_DELTA_PAGE : 2;
+				const stepMultiplier = ev.deltaMode === lineMode ? 28 : ev.deltaMode === pageMode ? 320 : 1;
+				chartState.panX -= ev.deltaX * stepMultiplier * 0.6;
+				chartState.panY -= ev.deltaY * stepMultiplier * 0.6;
+				chartState.panDirty = true;
+				scheduleTransform();
+			}
+
+			function getAuthHeaders() {
+				const token = sessionStorage.getItem('ORBAT_TOKEN');
+				return token
+					? { Authorization: token, 'Content-Type': 'application/json' }
+					: { 'Content-Type': 'application/json' };
+			}
+
+			async function postJson(url, body, button) {
+				const targets = [];
+				if (button) targets.push(button);
+				targets.forEach(el => {
+					if (!el) return;
+					el.disabled = true;
+					el.classList.add('disabled');
+					el.setAttribute('aria-busy', 'true');
+				});
+				try {
+					const res = await fetch(url, {
+						method: 'POST',
+						headers: getAuthHeaders(),
+						body: JSON.stringify(body || {})
+					});
+					const data = await res.json().catch(() => ({}));
+					return { ok: res.ok, status: res.status, statusText: res.statusText, json: data };
+				} catch (error) {
+					return { ok: false, status: 0, statusText: error.message, json: { message: error.message } };
+				} finally {
+					targets.forEach(el => {
+						el.disabled = false;
+						el.classList.remove('disabled');
+						el.setAttribute('aria-busy', 'false');
+					});
+				}
+			}
+
+			function toggleChartEditForm(disabled) {
+				if (!DOM.chartEditForm) return;
+				Array.from(DOM.chartEditForm.elements).forEach(el => {
+					if (!el) return;
+					if (el.id === 'chartEditId') return;
+					if (disabled) el.setAttribute('disabled', 'true');
+					else el.removeAttribute('disabled');
+				});
+				if (DOM.chartEditSave) {
+					if (disabled) DOM.chartEditSave.setAttribute('disabled', 'true');
+					else DOM.chartEditSave.removeAttribute('disabled');
+				}
+			}
+
+			function setChartEditStatus(message, modifierClass) {
+				if (!DOM.chartEditStatusText) return;
+				const classes = ['small'];
+				if (modifierClass) classes.push(modifierClass);
+				else classes.push('text-muted');
+				DOM.chartEditStatusText.className = classes.join(' ');
+				DOM.chartEditStatusText.textContent = message || '';
+			}
+
+			async function loadAdminRoles(force = false) {
+				if (!force && adminState.roles.length) return adminState.roles;
+				const res = await fetch('/roles', { headers: getAuthHeaders() });
+				if (!res.ok) throw new Error('Failed to load roles');
+				adminState.roles = await res.json();
+				return adminState.roles;
+			}
+
+			async function loadAdminRanks(force = false) {
+				if (!force && adminState.ranks.length) return adminState.ranks;
+				const res = await fetch('/ranks', { headers: getAuthHeaders() });
+				if (!res.ok) throw new Error('Failed to load ranks');
+				adminState.ranks = await res.json();
+				return adminState.ranks;
+			}
+
+			async function ensureAdminReferenceData(force = false) {
+				if (!adminState.enabled) return;
+				await Promise.all([loadAdminRoles(force), loadAdminRanks(force)]);
+			}
+
+			function populateRoleSelect(selectedValue) {
+				if (!DOM.chartEditRole) return;
+				DOM.chartEditRole.innerHTML = '<option value="">Role</option>';
+				adminState.roles
+					.slice()
+					.sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+					.forEach(role => {
+						const opt = document.createElement('option');
+						opt.value = role.name || '';
+						opt.textContent = role.name || '';
+						DOM.chartEditRole.appendChild(opt);
+					});
+				if (selectedValue) DOM.chartEditRole.value = selectedValue;
+			}
+
+			function populateRankSelect(selectedValue) {
+				if (!DOM.chartEditRank) return;
+				DOM.chartEditRank.innerHTML = '<option value="">Rank</option>';
+				adminState.ranks
+					.slice()
+					.sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+					.forEach(rank => {
+						const opt = document.createElement('option');
+						opt.value = rank.name || '';
+						opt.textContent = rank.name || '';
+						DOM.chartEditRank.appendChild(opt);
+					});
+				if (selectedValue) DOM.chartEditRank.value = selectedValue;
+			}
+
+			function populateParentSelect(currentId, selectedParent) {
+				if (!DOM.chartEditParent) return;
+				DOM.chartEditParent.innerHTML = '<option value="">No parent</option>';
+				const selectedId = selectedParent != null ? Number(selectedParent) : null;
+				const list = Array.isArray(window._orbatNodes) ? window._orbatNodes.slice() : [];
+				list
+					.filter(item => Number(item.id) !== Number(currentId))
+					.sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+					.forEach(item => {
+						const opt = document.createElement('option');
+						opt.value = String(item.id);
+						const label = item.name || item.role || `Unit ${item.id}`;
+						opt.textContent = item.role ? `${label} (${item.role})` : label;
+						if (selectedId != null && Number(item.id) === selectedId) opt.selected = true;
+						DOM.chartEditParent.appendChild(opt);
+					});
+				if (DOM.chartEditParentFilter) DOM.chartEditParentFilter.value = '';
+			}
+
+
+			async function openChartEdit(id) {
+				if (!adminState.enabled || !DOM.chartEditForm || !adminState.modal) return;
+				toggleChartEditForm(true);
+				setChartEditStatus('Loading slot details...');
+				if (DOM.chartEditTitle) DOM.chartEditTitle.textContent = 'Edit Slot';
+				adminState.modal.show();
+				try {
+					await ensureAdminReferenceData();
+					const res = await fetch('/orbat/member/' + id, { headers: getAuthHeaders() });
+					if (!res.ok) throw new Error('Failed to load slot details');
+					const data = await res.json();
+					const meta = deriveSlotMeta(data);
+					if (DOM.chartEditTitle) DOM.chartEditTitle.textContent = `Edit ${data.name || data.role || 'Slot'}`;
+					DOM.chartEditForm.reset();
+					DOM.chartEditForm.elements.id.value = data.id || '';
+					if (DOM.chartEditName) DOM.chartEditName.value = data.name || '';
+					if (DOM.chartEditGroup) DOM.chartEditGroup.value = data.group_name || '';
+					if (DOM.chartEditTags) DOM.chartEditTags.value = Array.isArray(data.specialisations) ? data.specialisations.join(', ') : (data.specialisations || '');
+					if (DOM.chartEditProfile) DOM.chartEditProfile.value = data.profile || '';
+					populateRoleSelect(data.role || '');
+					populateRankSelect(data.rank || '');
+					populateParentSelect(data.id, data.parent_id || null);
+					const statusMessage = meta.statusLabel ? `Current status: ${meta.statusLabel}` : '';
+					setChartEditStatus(statusMessage, statusMessage ? meta.statusTextClass : undefined);
+				} catch (error) {
+					adminState.modal.hide();
+					showToast(error.message || 'Edit unavailable', 'danger');
+				} finally {
+					toggleChartEditForm(false);
+				}
+			}
+
+			async function handleChartEditSubmit(event) {
+				event.preventDefault();
+				if (!DOM.chartEditForm) return;
+				const formData = new FormData(DOM.chartEditForm);
+				const body = {};
+				formData.forEach((value, key) => {
+					if (key === 'training') return;
+					if (key === 'parent_id') {
+						body[key] = value ? parseInt(value, 10) : null;
+						return;
+					}
+					body[key] = value;
+				});
+				// trainings removed from inline modal to keep edit lightweight
+				const normalizedName = (body.name || '').trim();
+				if (!normalizedName) {
+					setChartEditStatus('Display name is required', 'text-warning');
+					if (DOM.chartEditName) DOM.chartEditName.focus();
+					return;
+				}
+				body.name = normalizedName;
+				if (body.role) body.role = String(body.role).trim();
+				if (body.group_name) body.group_name = String(body.group_name).trim();
+				const id = body.id;
+				delete body.id;
+				const submitter = event.submitter || DOM.chartEditSave;
+				setChartEditStatus('Saving changes...', 'text-info');
+				const response = await postJson('/orbat/edit/' + id, body, submitter);
+				if (response.ok) {
+					showToast('Member updated', 'success');
+					setChartEditStatus('Changes saved', 'text-success');
+					adminState.modal?.hide();
+					await initOrbat();
+				} else {
+					const msg = response.json?.message || 'Update failed';
+					setChartEditStatus(msg, 'text-danger');
+					showToast(msg, 'danger');
+				}
+			}
+
+			async function detectAdmin(force = false) {
+				if (adminState.enabled && !force) return;
+				if (adminState.checking && !force) return;
+				const token = sessionStorage.getItem('ORBAT_TOKEN');
+				if (!token) return;
+				adminState.checking = true;
+				try {
+					const res = await fetch('/admin/ping', { headers: { Authorization: token } });
+					if (!res.ok) return;
+					const wasEnabled = adminState.enabled;
+					adminState.enabled = true;
+					document.body.classList.add('orbat-admin-enabled');
+					if (DOM.heroAdminButtonWrap) DOM.heroAdminButtonWrap.classList.remove('d-none');
+					await ensureAdminReferenceData();
+					if (!wasEnabled && window._orbatForest) renderChart(window._orbatForest);
+				} catch (error) {
+					console.warn('Admin detection failed', error);
+				} finally {
+					adminState.checking = false;
+				}
+			}
+
+			function showToast(message, type = 'info', timeout = 3200) {
+				const wrap = document.getElementById('toast-container');
+				if (!wrap) return;
+				const toast = document.createElement('div');
+				const theme = type === 'danger' ? 'danger' : type === 'success' ? 'success' : 'secondary';
+				toast.className = `toast align-items-center text-bg-${theme} border-0`;
+				toast.role = 'alert';
+				toast.ariaLive = 'assertive';
+				toast.ariaAtomic = 'true';
+				toast.innerHTML = `<div class="d-flex"><div class="toast-body">${message}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div>`;
+				wrap.appendChild(toast);
+				const instance = new bootstrap.Toast(toast, { delay: timeout });
+				instance.show();
+				toast.addEventListener('hidden.bs.toast', () => toast.remove());
+			}
+
+			async function updateTrainingStatus(memberId, trainingId, completedAt, button) {
+				try {
+					if (button) {
+						button.disabled = true;
+						button.classList.add('disabled');
+					}
+					const token = sessionStorage.getItem('ORBAT_TOKEN');
+					const headers = { 'Content-Type': 'application/json' };
+					if (token) headers.Authorization = token;
+					const res = await fetch('/trainings/assign', {
+						method: 'POST',
+						headers,
+						body: JSON.stringify({ member_id: memberId, training_id: trainingId, completed_at: completedAt })
+					});
+					if (!res.ok) throw new Error('Update failed');
+					showToast('Training updated', 'success');
+				} catch (error) {
+					showToast(error.message || 'Error updating training', 'danger');
+					throw error;
+				} finally {
+					if (button) {
+						button.disabled = false;
+						button.classList.remove('disabled');
+					}
+				}
+			}
+
+			async function openMemberModal(id) {
+				const modalEl = document.getElementById('memberModal');
+				const body = document.getElementById('memberModalBody');
+				const title = document.getElementById('memberModalTitle');
+				if (!modalEl || !body || !title) return;
+				title.textContent = 'Loading...';
+				body.textContent = 'Loading...';
+				const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+				modal.show();
+				try {
+					const res = await fetch('/orbat/member/' + id);
+					if (!res.ok) {
+						title.textContent = 'Error';
+						body.textContent = 'Member not found';
+						return;
+					}
+					const data = await res.json();
+					title.textContent = data.name || 'Member';
+					const container = document.createElement('div');
+					container.innerHTML = `
+						<div class="mb-2"><strong>Role:</strong> ${data.role || 'Unassigned'}</div>
+						<div class="mb-2"><strong>Group:</strong> ${data.group_name || 'Ungrouped'}</div>
+						<div class="mb-2"><strong>Placed:</strong> <span title="${data.placed_at || ''}">${data.placed_at ? new Date(data.placed_at).toLocaleString() : 'Not placed'}</span></div>
+					`;
+					const tags = parseRawTags(data);
+					if (tags.length) {
+						const tagWrap = document.createElement('div');
+						tagWrap.className = 'mb-2';
+						tags.forEach(tag => {
+							const chip = document.createElement('span');
+							chip.className = 'chip me-1 mb-1';
+							chip.textContent = tag;
+							tagWrap.appendChild(chip);
+						});
+						container.appendChild(tagWrap);
+					}
+					const trainingsWrap = document.createElement('div');
+					trainingsWrap.className = 'mt-3';
+					trainingsWrap.innerHTML = '<h5>Trainings</h5>';
+					const table = document.createElement('table');
+					table.className = 'table table-dark table-striped';
+					table.innerHTML = '<thead><tr><th>Name</th><th>Status</th><th>Completed</th><th></th></tr></thead>';
+					const tbody = document.createElement('tbody');
+					(data.trainings || []).forEach(training => {
+						const row = document.createElement('tr');
+						const completed = Boolean(training.completed_at);
+						row.innerHTML = `
+							<td>${training.name}</td>
+							<td>${completed ? '<span class="badge bg-success">Completed</span>' : '<span class="badge bg-secondary">Pending</span>'}</td>
+							<td>${completed ? new Date(training.completed_at).toLocaleString() : ''}</td>
+						`;
+						const actions = document.createElement('td');
+						actions.className = 'text-end';
+						const markDone = document.createElement('button');
+						markDone.type = 'button';
+						markDone.className = 'btn btn-sm btn-outline-success me-1';
+						markDone.textContent = 'Mark Done';
+						markDone.addEventListener('click', async () => {
+							try {
+								await updateTrainingStatus(data.id, training.id, new Date().toISOString(), markDone);
+								modal.hide();
+								openMemberModal(id);
+							} catch (err) {
+								console.error(err);
+							}
+						});
+						actions.appendChild(markDone);
+						const clearBtn = document.createElement('button');
+						clearBtn.type = 'button';
+						clearBtn.className = 'btn btn-sm btn-outline-warning';
+						clearBtn.textContent = 'Clear';
+						clearBtn.addEventListener('click', async () => {
+							try {
+								await updateTrainingStatus(data.id, training.id, null, clearBtn);
+								modal.hide();
+								openMemberModal(id);
+							} catch (err) {
+								console.error(err);
+							}
+						});
+						actions.appendChild(clearBtn);
+						row.appendChild(actions);
+						tbody.appendChild(row);
+					});
+					table.appendChild(tbody);
+					trainingsWrap.appendChild(table);
+					container.appendChild(trainingsWrap);
+					body.innerHTML = '';
+					body.appendChild(container);
+					const adminLink = document.getElementById('memberModalAdmin');
+					if (adminLink) adminLink.href = '/admin?member=' + data.id;
+				} catch (error) {
+					title.textContent = 'Error';
+					body.textContent = 'Error loading member: ' + error.message;
+				}
+			}
+
+			async function initOrbat() {
+				try {
+					const res = await fetch('/orbat');
+					if (!res.ok) throw new Error('Failed to load ORBAT data');
+					const payload = await res.json();
+					const units = Array.isArray(payload?.members) ? payload.members : Array.isArray(payload) ? payload : [];
+					window._orbatNodes = units;
+					units.forEach(unit => {
+						unit._meta = deriveSlotMeta(unit);
+					});
+					const fullForest = buildForest(units);
+					const displayForest = pruneDisplayForest(fullForest);
+					organizeGroupContainers(displayForest);
+					const visibleNodes = flattenForest(displayForest);
+					const totals = aggregateSlotCounts(visibleNodes);
+					updateHeaderStats(totals);
+					if (!visibleNodes.length) {
+						renderEmptyChart('No active personnel currently listed.');
+						window._orbatForest = displayForest;
+						window._lastOrbatFetch = new Date();
+						updateLastUpdated();
+						return;
+					}
+					renderCommandOverview(displayForest);
+					renderChart(displayForest);
+					drawConnectors();
+					window._orbatNodes = units;
+					window._orbatForest = displayForest;
+					window._lastOrbatFetch = new Date();
+					updateLastUpdated();
+					if (window._lastUpdatedTimer) clearInterval(window._lastUpdatedTimer);
+					window._lastUpdatedTimer = setInterval(updateLastUpdated, 60000);
+					try {
+						if (adminState.enabled) await ensureAdminReferenceData(true);
+						else await detectAdmin();
+					} catch (adminError) {
+						console.warn('Admin sync failed', adminError);
+					}
+				} catch (error) {
+					console.error(error);
+					showToast(error.message || 'Failed to load ORBAT data', 'danger');
+					const fallback = { total: 0, active: 0, vacant: 0, pending: 0, closed: 0 };
+					updateHeaderStats(fallback);
+					renderEmptyChart('Unable to load ORBAT information.');
+				}
+			}
+		</script>
+	  </body>
+	</html>
+

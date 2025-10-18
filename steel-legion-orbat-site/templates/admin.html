@@ -1,0 +1,1034 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>ORBAT Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body class="bg-dark text-light">
+    <nav class="sl-navbar mb-4">
+      <div class="container-fluid">
+        <a class="sl-brand" href="/">
+          <img class="sl-brand-logo" src="/static/images/steel-legion-logo.svg" alt="Steel Legion insignia">
+          <div class="sl-brand-text">
+            <span class="sl-brand-title">Steel Legion</span>
+            <span class="sl-brand-subtitle">Operational Command</span>
+          </div>
+        </a>
+        <div class="sl-nav-links">
+          <a class="sl-nav-link" href="/">ORBAT</a>
+          <a class="sl-nav-link" href="/people">Roster</a>
+          <a class="sl-nav-link active" href="/admin">Admin</a>
+        </div>
+      </div>
+    </nav>
+    <div class="container-xxl pb-5">
+      <div id="toast-container" class="toast-container position-fixed top-0 end-0 p-3"></div>
+
+      <section class="admin-gate mb-4">
+        <div class="admin-card">
+          <div class="admin-card-header flex-wrap gap-3 align-items-center">
+            <div>
+              <h4 class="mb-1">Admin access</h4>
+              <small class="text-muted">Enter the operational token to unlock command tools.</small>
+            </div>
+          </div>
+          <div class="admin-card-body">
+            <div class="row g-3 align-items-end">
+              <div class="col-md-8">
+                <label class="form-label small text-muted" for="token">Authorization token</label>
+                <input id="token" class="form-control" placeholder="e.g. 101romeo">
+              </div>
+              <div class="col-md-4">
+                <button id="btnSave" class="btn btn-success w-100">Unlock admin</button>
+              </div>
+            </div>
+            <p class="form-note mt-3 mb-0">Token is stored in this browser session only. Contact command for the current credential.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="admin-area" class="admin-area" style="display:none">
+        <div class="row g-3 mb-4">
+          <div class="col-xl-3 col-md-6">
+            <div class="admin-summary-card">
+              <div class="summary-label">Roster size</div>
+              <div class="summary-value" id="statTotal">0</div>
+              <div class="summary-subtext" id="statAssignment">Assigned: 0 | Unassigned: 0</div>
+            </div>
+          </div>
+          <div class="col-xl-3 col-md-6">
+            <div class="admin-summary-card">
+              <div class="summary-label">Roles in use</div>
+              <div class="summary-value" id="statRoles">0</div>
+              <div class="summary-subtext">Unique billets across the regiment</div>
+            </div>
+          </div>
+          <div class="col-xl-3 col-md-6">
+            <div class="admin-summary-card">
+              <div class="summary-label">Active groups</div>
+              <div class="summary-value" id="statGroups">0</div>
+              <div class="summary-subtext">Operational group tags detected</div>
+            </div>
+          </div>
+          <div class="col-xl-3 col-md-6">
+            <div class="admin-summary-card">
+              <div class="summary-label">Last sync</div>
+              <div class="summary-value" id="statUpdated">-</div>
+              <div class="summary-subtext" id="statTrainings">Trainings: 0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="admin-toolbar mb-4">
+          <input id="unitSearch" class="form-control form-control-sm" placeholder="Search name, role, group or training">
+          <div class="export-buttons ms-auto">
+            <button id="btnRefresh" class="btn btn-sm btn-outline-light">Refresh</button>
+            <button id="btnExportJson" class="btn btn-sm btn-outline-light">Export JSON</button>
+            <button id="btnExportCsv" class="btn btn-sm btn-outline-light">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="row g-4 admin-main-grid">
+          <div class="col-xl-4">
+            <div class="admin-card h-100">
+              <div class="admin-card-header flex-wrap gap-3">
+                <div>
+                  <h4 class="mb-1">Unit tree</h4>
+                  <small class="text-muted">Navigate your structure; select rows for bulk edits.</small>
+                </div>
+                <div class="admin-actions ms-auto">
+                  <button id="treeSelectAll" class="btn btn-sm btn-outline-light">Select all</button>
+                  <button id="treeClearSelection" class="btn btn-sm btn-outline-light">Clear</button>
+                </div>
+              </div>
+              <div class="admin-card-body">
+                <div class="bulk-toolbar stacked mb-3">
+                  <div class="bulk-field">
+                    <label class="form-label small text-muted" for="parentSelectBulk">Set parent unit</label>
+                    <div class="d-flex gap-2">
+                      <select id="parentSelectBulk" class="form-control"><option value="">No parent</option></select>
+                      <button id="btnBulkSetParent" class="btn btn-outline-primary">Apply</button>
+                    </div>
+                  </div>
+                  <div class="bulk-field">
+                    <label class="form-label small text-muted" for="bulkRoleSelect">Assign role</label>
+                    <div class="d-flex gap-2">
+                      <select id="bulkRoleSelect" class="form-control"><option value="">Role...</option></select>
+                      <button id="btnBulkSetRole" class="btn btn-outline-primary">Apply</button>
+                    </div>
+                  </div>
+                  <div class="bulk-field">
+                    <label class="form-label small text-muted" for="bulkRankSelect">Promote to rank</label>
+                    <div class="d-flex gap-2">
+                      <select id="bulkRankSelect" class="form-control"><option value="">Rank...</option></select>
+                      <button id="btnBulkPromote" class="btn btn-outline-primary">Apply</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="bulk-status mb-3" id="bulkStatus">No units selected</div>
+                <div id="treeWrap" class="admin-tree"><ul id="orbatTree" class="list-unstyled m-0 p-0"></ul></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-xl-8">
+            <div class="admin-card mb-4">
+              <div class="admin-card-header flex-wrap gap-3">
+                <div>
+                  <h4 class="mb-1">Add or assign member</h4>
+                  <small class="text-muted">Create personnel or structural nodes, then place them in the tree.</small>
+                </div>
+              </div>
+              <form id="addForm" class="admin-form-grid">
+                <div class="form-field">
+                  <label class="form-label" for="addName">Display name</label>
+                  <input id="addName" name="name" class="form-control" placeholder="e.g. Sgt. Mason Vega" required>
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="roleSelect">Role</label>
+                  <select name="role" id="roleSelect" class="form-control"></select>
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="rankSelect">Rank</label>
+                  <select name="rank" id="rankSelect" class="form-control"><option value="">Rank</option></select>
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="groupInput">Operational group</label>
+                  <input id="groupInput" name="group_name" class="form-control" placeholder="Optional grouping">
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="parentSelectMain">Parent unit</label>
+                  <select name="parent_id" id="parentSelectMain" class="form-control"><option value="">No parent</option></select>
+                </div>
+                <div class="form-field submit-field">
+                  <label class="form-label d-block">&nbsp;</label>
+                  <button class="btn btn-success w-100">Add member</button>
+                </div>
+                <div class="form-note">Leave parent blank to keep the entry unassigned. Skip role and rank if you are creating a structural placeholder.</div>
+              </form>
+            </div>
+
+            <div class="row g-3 mb-4">
+              <div class="col-md-4">
+                <div class="admin-card h-100">
+                  <div class="admin-card-header align-items-center">
+                    <div>
+                      <h5 class="mb-0">Roles</h5>
+                      <small class="text-muted">Define billets and specialties.</small>
+                    </div>
+                    <span class="admin-chip" id="rolesCount">0 roles</span>
+                  </div>
+                  <div class="input-group input-group-sm mb-3">
+                    <input id="newRole" class="form-control" placeholder="Role name">
+                    <button id="btnAddRole" class="btn btn-outline-primary">Add</button>
+                  </div>
+                  <div id="roles-list" class="admin-list"></div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="admin-card h-100">
+                  <div class="admin-card-header align-items-center">
+                    <div>
+                      <h5 class="mb-0">Trainings</h5>
+                      <small class="text-muted">Track qualifications & courses.</small>
+                    </div>
+                    <span class="admin-chip" id="trainingsCount">0 courses</span>
+                  </div>
+                  <div class="input-group input-group-sm mb-3">
+                    <input id="newTraining" class="form-control" placeholder="Training name">
+                    <button id="btnAddTraining" class="btn btn-outline-primary">Add</button>
+                  </div>
+                  <div id="trainings-list" class="admin-list"></div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="admin-card h-100">
+                  <div class="admin-card-header align-items-center">
+                    <div>
+                      <h5 class="mb-0">Ranks</h5>
+                      <small class="text-muted">Set precedence and progression.</small>
+                    </div>
+                    <span class="admin-chip" id="ranksCount">0 ranks</span>
+                  </div>
+                  <div class="input-group input-group-sm mb-3">
+                    <input id="newRank" class="form-control" placeholder="Rank name">
+                    <button id="btnAddRank" class="btn btn-outline-primary">Add</button>
+                  </div>
+                  <div id="ranks-list" class="admin-list"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="admin-card">
+          <div class="admin-card-header flex-wrap gap-3">
+            <div>
+              <h4 class="mb-1">Members</h4>
+              <small class="text-muted">Edit profiles, assignments, and qualifications.</small>
+            </div>
+            <div class="members-toolbar ms-auto">
+              <div class="member-count">Showing <span id="memberResultCount">0</span> of <span id="memberTotalCount">0</span></div>
+              <div class="btn-group btn-group-sm view-toggle" role="group" aria-label="Member filter">
+                <button type="button" class="btn btn-outline-light active" data-member-view="personnel">Personnel</button>
+                <button type="button" class="btn btn-outline-light" data-member-view="all">All</button>
+                <button type="button" class="btn btn-outline-light" data-member-view="groups">Groups</button>
+                <button type="button" class="btn btn-outline-light" data-member-view="unassigned">Unassigned</button>
+              </div>
+            </div>
+          </div>
+          <div id="units-list" class="members-grid"></div>
+        </div>
+      </section>
+    </div>
+  <!-- Confirm modal for destructive actions -->
+        <div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark text-light">
+              <div class="modal-header">
+                <h5 class="modal-title">Confirm</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body" id="confirmBody">Are you sure?</div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button id="confirmYes" type="button" class="btn btn-danger">Yes</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+  <!-- Edit modal (Bootstrap) -->
+        <div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content bg-dark text-light">
+              <div class="modal-header">
+                <h5 class="modal-title">Edit unit</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <form id="editForm">
+                  <input type="hidden" name="id">
+                  <div class="edit-modal-grid">
+                    <div class="edit-section">
+                      <h6>Identity</h6>
+                      <input name="name" class="form-control" placeholder="Display name">
+                      <select name="role" id="editRole" class="form-select"></select>
+                      <select name="rank" id="editRank" class="form-select"><option value="">Rank</option></select>
+                      <input name="group_name" class="form-control" placeholder="Group or callsign">
+                    </div>
+                    <div class="edit-section">
+                      <h6>Assignments</h6>
+                      <select name="parent_id" id="editParent" class="form-select"><option value="">No parent</option></select>
+                      <input name="specialisations" class="form-control" placeholder="Specialisations (comma separated)">
+                    </div>
+                    <div class="edit-section">
+                      <h6>Profile</h6>
+                      <textarea name="profile" class="form-control" rows="4" placeholder="Background notes"></textarea>
+                    </div>
+                    <div class="edit-section">
+                      <h6>Trainings</h6>
+                      <div class="training-grid" id="trainings-checks"></div>
+                    </div>
+                  </div>
+                </form>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="submit" form="editForm" class="btn btn-primary">Save</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+      </div>
+    </div>
+
+    <script>
+      // Helper to include Authorization header if token saved in session
+      function authHeaders(){
+        const token = sessionStorage.getItem('ORBAT_TOKEN');
+        return token ? { 'Authorization': token, 'Content-Type':'application/json' } : { 'Content-Type':'application/json' };
+      }
+
+      // Toast helper using Bootstrap toasts
+      function showToast(msg, type='info', timeout=3500){
+        const wrap = document.getElementById('toast-container');
+        if(!wrap) return; // no UI available
+        const el = document.createElement('div');
+        el.className = 'toast align-items-center text-bg-'+(type==='danger'?'danger':(type==='success'?'success':'secondary'))+' border-0';
+        el.role='alert'; el.ariaLive='assertive'; el.ariaAtomic='true';
+        el.style.minWidth='220px';
+        el.innerHTML = `<div class="d-flex"><div class="toast-body">${msg}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div>`;
+        wrap.appendChild(el);
+        const bs = new bootstrap.Toast(el, {delay: timeout}); bs.show();
+        el.addEventListener('hidden.bs.toast', ()=> el.remove());
+      }
+
+  let unitsCache = [];
+  let unitsById = new Map();
+  let expandedTreeNodes = new Set();
+  let selectedTreeIds = new Set();
+  let memberView = 'personnel';
+  let lastExpandedBeforeSearch = null;
+
+      function showAdminArea(){
+        const area = document.getElementById('admin-area');
+        if(area) area.style.display = 'block';
+        const gate = document.querySelector('.admin-gate');
+        if(gate) gate.classList.add('d-none');
+      }
+
+      const editModalEl = document.getElementById('editModal');
+      const editModal = new bootstrap.Modal(editModalEl, {keyboard: true});
+      editModalEl.addEventListener('hidden.bs.modal', ()=>{
+        document.getElementById('editForm').reset();
+        const trainWrap = document.getElementById('trainings-checks');
+        if(trainWrap) trainWrap.innerHTML = '';
+      });
+
+      const memberViewButtons = Array.from(document.querySelectorAll('[data-member-view]'));
+      memberViewButtons.forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          memberViewButtons.forEach(b=> b.classList.remove('active'));
+          btn.classList.add('active');
+          memberView = btn.getAttribute('data-member-view') || 'all';
+          const searchInput = document.getElementById('unitSearch');
+          applySearch(searchInput ? searchInput.value : '');
+        });
+      });
+
+      function filterForMemberView(list){
+        switch(memberView){
+          case 'personnel':
+            return list.filter(u=> (u.role && u.role.trim()) || (u.rank && u.rank.trim()));
+          case 'groups':
+            return list.filter(u=> !(u.role && u.role.trim()) && !(u.rank && u.rank.trim()));
+          case 'unassigned':
+            return list.filter(u=> !u.parent_id);
+          default:
+            return list;
+        }
+      }
+
+      function updateBulkStatus(){
+        const ids = Array.from(document.querySelectorAll('#orbatTree input[type=checkbox]:checked')).map(cb=> parseInt(cb.getAttribute('data-uid'), 10)).filter(id=> !isNaN(id));
+        selectedTreeIds = new Set(ids);
+        const label = document.getElementById('bulkStatus');
+        if(label){
+          if(!ids.length){
+            label.textContent = 'No units selected';
+          }else{
+            const names = ids.slice(0,3).map(id=> (unitsById.get(id) && unitsById.get(id).name) || 'Unit');
+            label.textContent = ids.length <= 3 ? `Selected: ${names.join(', ')}` : `Selected ${ids.length} units`;
+          }
+        }
+        return ids;
+      }
+
+      function highlightTree(matches){
+        const targetIds = new Set((matches||[]).map(id=> parseInt(id,10)));
+        document.querySelectorAll('#orbatTree li.tree-node').forEach(li=>{
+          const id = parseInt(li.getAttribute('data-uid'),10);
+          li.classList.toggle('tree-match', targetIds.has(id));
+        });
+      }
+
+      function renderUnits(list, baseCount){
+        const wrap = document.getElementById('units-list');
+        if(!wrap) return;
+        wrap.innerHTML = '';
+
+        const totalEl = document.getElementById('memberTotalCount');
+        const resultEl = document.getElementById('memberResultCount');
+        if(totalEl) totalEl.textContent = typeof baseCount === 'number' ? baseCount : list.length;
+        if(resultEl) resultEl.textContent = list.length;
+
+        if(!list.length){
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'No entries match your filters yet.';
+          wrap.appendChild(empty);
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        list.forEach(u=>{
+          const parent = u.parent_id ? unitsById.get(u.parent_id) : null;
+          const isStructure = !(u.role && u.role.trim()) && !(u.rank && u.rank.trim());
+          const metaParts = [];
+          if(u.rank) metaParts.push(u.rank);
+          if(u.role) metaParts.push(u.role);
+          if(u.group_name) metaParts.push(u.group_name);
+          const metaText = metaParts.length ? metaParts.join(' | ') : (isStructure ? 'Structure node' : 'Role pending');
+          const assignmentText = parent ? `Parent: ${parent.name}` : 'Not assigned to a parent';
+          const tags = [];
+          if(isStructure) tags.push({label:'Structure', type:'structure'});
+          if(u.specialisations){
+            const specs = Array.isArray(u.specialisations) ? u.specialisations : String(u.specialisations || '').split(',').map(s=> s.trim());
+            specs.filter(Boolean).slice(0,3).forEach(spec=> tags.push({label: spec, type:'spec'}));
+          }
+
+          const card = document.createElement('div');
+          card.className = 'units-list-card';
+          card.setAttribute('data-id', u.id);
+          card.innerHTML = `
+            <div class="header">
+              <div>
+                <div class="name">${u.name || 'Unnamed'}</div>
+                <div class="meta">${metaText}</div>
+              </div>
+              <div class="actions">
+                <a class="btn btn-sm btn-outline-info" href="/member/${u.id}" target="_blank">Profile</a>
+                <button class="btn btn-sm btn-outline-primary" data-id="${u.id}">Edit</button>
+                <button class="btn btn-sm btn-outline-danger" data-del="${u.id}">Delete</button>
+              </div>
+            </div>
+            <div class="footer">
+              <div class="assignment">${assignmentText}</div>
+              <div class="tags"></div>
+            </div>`;
+          const tagWrap = card.querySelector('.tags');
+          tags.forEach(tag=>{
+            const span = document.createElement('span');
+            span.className = `tag${tag.type==='structure'?' structure':''}`;
+            span.textContent = tag.label;
+            tagWrap.appendChild(span);
+          });
+          frag.appendChild(card);
+        });
+        wrap.appendChild(frag);
+
+        wrap.querySelectorAll('[data-del]').forEach(b=> b.onclick = async e=>{
+          const id = e.target.getAttribute('data-del');
+          try{
+            await showConfirm('Delete this unit?');
+            const confirmBtnEl = document.getElementById('confirmYes');
+            const r = await postJson('/orbat/delete/'+id, {}, confirmBtnEl);
+            if(r.ok){
+              showToast('Unit deleted','success');
+              await loadUnits();
+              await Promise.all([loadRoles(), loadRanks()]);
+            }else{
+              showToast(r.json.message||('Delete failed: '+(r.statusText||r.status)),'danger');
+            }
+          }catch(_){ }
+        });
+
+        wrap.querySelectorAll('[data-id]').forEach(b=> b.onclick = async e=>{
+          const id = e.target.getAttribute('data-id');
+          try{
+            const res = await fetch('/orbat/member/'+id);
+            if(!res.ok){
+              showToast('Unit not found','danger');
+              return;
+            }
+            const u = await res.json();
+            openEdit(u);
+          }catch(err){
+            showToast(err.message,'danger');
+          }
+        });
+      }
+
+      function updateAdminStats(list){
+        const total = list.length;
+        const assigned = list.filter(u=> u.parent_id).length;
+        const groups = new Set(list.map(u=> (u.group_name||'').trim()).filter(Boolean));
+        const roles = new Set(list.map(u=> (u.role||'').trim()).filter(Boolean));
+        const statTotal = document.getElementById('statTotal');
+        const statAssignment = document.getElementById('statAssignment');
+        const statGroups = document.getElementById('statGroups');
+        const statUpdated = document.getElementById('statUpdated');
+        const statRoles = document.getElementById('statRoles');
+        if(statTotal) statTotal.textContent = total || '0';
+        if(statAssignment) statAssignment.textContent = `Assigned: ${assigned} | Unassigned: ${total-assigned}`;
+        if(statGroups) statGroups.textContent = groups.size || 0;
+        if(statRoles) statRoles.textContent = roles.size || 0;
+        if(statUpdated) statUpdated.textContent = new Date().toLocaleTimeString();
+      }
+
+      function applySearch(term){
+        const value = (term||'').trim().toLowerCase();
+        if(!unitsCache.length){
+          renderUnits([], 0);
+          highlightTree([]);
+          return;
+        }
+        const baseList = filterForMemberView(unitsCache).sort((a,b)=> (a.name||'').localeCompare(b.name||''));
+        if(!value){
+          if(lastExpandedBeforeSearch){
+            expandedTreeNodes = new Set(lastExpandedBeforeSearch);
+            lastExpandedBeforeSearch = null;
+          }
+          buildTree(unitsCache);
+          updateBulkStatus();
+          renderUnits(baseList, baseList.length);
+          highlightTree([]);
+          return;
+        }
+        const filtered = baseList.filter(u=>{
+          const fields = [
+            u.name,
+            u.role,
+            u.rank,
+            u.group_name,
+            Array.isArray(u.specialisations) ? u.specialisations.join(' ') : u.specialisations
+          ];
+          return fields.filter(Boolean).some(field=> String(field).toLowerCase().includes(value));
+        });
+        if(lastExpandedBeforeSearch === null) lastExpandedBeforeSearch = new Set(expandedTreeNodes);
+        expandedTreeNodes = new Set(unitsCache.map(u=> u.id));
+        buildTree(unitsCache);
+        updateBulkStatus();
+        renderUnits(filtered, baseList.length);
+        highlightTree(filtered.map(u=> u.id));
+      }
+
+      function downloadFile(filename, content, type){
+        const blob = new Blob([content], {type});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function exportJson(){
+        if(!unitsCache.length){
+          showToast('Nothing to export yet','danger');
+          return;
+        }
+        downloadFile('orbat-export.json', JSON.stringify(unitsCache, null, 2), 'application/json');
+        showToast('Exported JSON snapshot','success');
+      }
+
+      function exportCsv(){
+        if(!unitsCache.length){
+          showToast('Nothing to export yet','danger');
+          return;
+        }
+        const headers = ['id','name','role','rank','group','parent_id','specialisations'];
+        const rows = unitsCache.map(u=>{
+          const specs = Array.isArray(u.specialisations) ? u.specialisations.join('; ') : (u.specialisations||'');
+          return [u.id, u.name||'', u.role||'', u.rank||'', u.group_name||'', u.parent_id||'', specs];
+        });
+        const esc = v=>{
+          if(v===null || v===undefined) return '';
+          const str = String(v).replace(/"/g,'""');
+          return /[",\n]/.test(str) ? `"${str}"` : str;
+        };
+        const csv = [headers.join(',')].concat(rows.map(row=> row.map(esc).join(','))).join('\n');
+        downloadFile('orbat-export.csv', csv, 'text/csv');
+        showToast('Exported CSV snapshot','success');
+      }
+
+      // Centralised POST helper that returns status, statusText and parsed json when available
+      // Accepts a busyTarget (element or selector) to disable while request is in-flight
+      async function postJson(url, body, busyTarget){
+        const targets = !busyTarget ? [] : (typeof busyTarget === 'string' ? Array.from(document.querySelectorAll(busyTarget)) : (busyTarget instanceof Element ? [busyTarget] : busyTarget));
+        try{
+          // set busy state and add spinner
+          targets.forEach(t=>{ try{ t._spinner = document.createElement('span'); t._spinner.className = 'btn-spinner'; t.appendChild(t._spinner); t.disabled = true; t.classList && t.classList.add('disabled'); t.setAttribute && t.setAttribute('aria-busy','true'); t.setAttribute && t.setAttribute('aria-disabled','true'); }catch(e){} });
+          const res = await fetch(url, {method:'POST', headers: authHeaders(), body: JSON.stringify(body)});
+          const j = await res.json().catch(()=>({}));
+          return {ok: res.ok, status: res.status, statusText: res.statusText, json: j};
+        }catch(err){ return {ok:false, status: 0, statusText: err.message, json:{message: err.message}}; }
+  finally{ targets.forEach(t=>{ try{ if(t._spinner){ t._spinner.remove(); delete t._spinner; } t.disabled = false; t.classList && t.classList.remove('disabled'); t.setAttribute && t.setAttribute('aria-busy','false'); t.setAttribute && t.setAttribute('aria-disabled','false'); }catch(e){} }); }
+      }
+
+      // Button handlers
+      // Helper to show confirm modal and return a Promise resolved on confirm
+      function showConfirm(message){
+        return new Promise((resolve, reject)=>{
+          const modalEl = document.getElementById('confirmModal');
+          document.getElementById('confirmBody').textContent = message || 'Are you sure?';
+          const confirmBtn = document.getElementById('confirmYes');
+          const bs = new bootstrap.Modal(modalEl);
+          const handler = ()=>{ cleanup(); resolve(true); };
+          const onHidden = ()=>{ cleanup(); reject(new Error('cancelled')); };
+          function cleanup(){ confirmBtn.removeEventListener('click', handler); modalEl.removeEventListener('hidden.bs.modal', onHidden); bs.hide(); }
+          confirmBtn.addEventListener('click', handler);
+          modalEl.addEventListener('hidden.bs.modal', onHidden);
+          bs.show();
+        });
+      }
+      document.getElementById('btnSave').onclick = async ()=>{
+        const t=document.getElementById('token').value.trim();
+        if(!t){ showToast('Token cannot be empty','danger'); return; }
+        // validate token by calling a lightweight endpoint
+        try{
+          const res = await fetch('/admin/ping', { headers: t ? { 'Authorization': t } : {} });
+          if(!res.ok){
+            const text = await res.text().catch(()=>res.statusText||'');
+            if(res.status === 403) return showToast('Token rejected by server (403)','danger');
+            return showToast('Token validation failed: '+res.status+' '+(res.statusText||text),'danger');
+          }
+        }catch(err){ return showToast('Token validation error: '+err.message,'danger'); }
+
+        sessionStorage.setItem('ORBAT_TOKEN', t);
+  showAdminArea();
+        await loadUnits();
+        await Promise.all([loadRoles(), loadTrainings(), loadRanks()]);
+        showToast('Admin token saved to session','success');
+      }
+
+      // If a token is already stored, prefill and open admin area on load
+      (async function initAdmin(){
+        const saved = sessionStorage.getItem('ORBAT_TOKEN');
+        if(saved){
+          document.getElementById('token').value = saved;
+          showAdminArea();
+          await loadUnits();
+          await Promise.all([loadRoles(), loadTrainings(), loadRanks()]);
+        } else {
+          document.getElementById('token').value = '101romeo';
+        }
+      })();
+
+      document.getElementById('btnAddRole').onclick = async (e)=>{
+        const btn = e.target; const name = document.getElementById('newRole').value.trim(); if(!name){ showToast('Role name required','danger'); return; }
+        const r = await postJson('/roles/add', {name}, btn);
+        if(r.ok){ document.getElementById('newRole').value=''; loadRoles(); showToast('Role added','success'); } else showToast(r.json.message||('Error adding role: '+(r.statusText||r.status)),'danger');
+      }
+
+      document.getElementById('btnAddTraining').onclick = async (e)=>{
+        const btn = e.target; const name = document.getElementById('newTraining').value.trim(); if(!name){ showToast('Training name required','danger'); return; }
+        const r = await postJson('/trainings/add', {name}, btn);
+        if(r.ok){ document.getElementById('newTraining').value=''; loadTrainings(); showToast('Training added','success'); } else showToast(r.json.message||('Error adding training: '+(r.statusText||r.status)),'danger');
+      }
+
+      document.getElementById('btnAddRank').onclick = async (e)=>{
+        const btn = e.target; const name = document.getElementById('newRank').value.trim(); if(!name){ showToast('Rank name required','danger'); return; }
+        const r = await postJson('/ranks/add', {name}, btn);
+        if(r.ok){ document.getElementById('newRank').value=''; loadRanks(); showToast('Rank added','success'); } else showToast(r.json.message||('Error adding rank: '+(r.statusText||r.status)),'danger');
+      }
+
+      async function loadRoles(){
+        try{
+          const res = await fetch('/roles'); if(!res.ok) throw new Error('Failed to load roles');
+          const roles = await res.json();
+          const sel = document.getElementById('roleSelect'); sel.innerHTML='<option value="">Role</option>';
+          const editSel = document.getElementById('editRole'); editSel.innerHTML='';
+          const bulk = document.getElementById('bulkRoleSelect'); if(bulk) bulk.innerHTML = '<option value="">Role...</option>';
+          const rl = document.getElementById('roles-list'); rl.innerHTML='';
+
+          const roleCounter = document.getElementById('rolesCount'); if(roleCounter) roleCounter.textContent = `${roles.length} ${roles.length===1?'role':'roles'}`;
+          const statRoles = document.getElementById('statRoles'); if(statRoles) statRoles.textContent = roles.length || 0;
+
+          roles.forEach(r=>{
+            const opt = document.createElement('option'); opt.value = r.name; opt.textContent = r.name; sel.appendChild(opt);
+            const opt2 = opt.cloneNode(true); editSel.appendChild(opt2);
+            if(bulk){ const optBulk = document.createElement('option'); optBulk.value = r.name; optBulk.textContent = r.name; bulk.appendChild(optBulk); }
+
+            const usage = unitsCache.filter(u=> (u.role||'').toLowerCase() === (r.name||'').toLowerCase()).length;
+            const item = document.createElement('div');
+            item.className = 'admin-list-item';
+            item.innerHTML = `
+              <div class="item-info">
+                <strong>${r.name}</strong>
+                ${r.description ? `<span class="item-meta">${r.description}</span>` : ''}
+                <span class="item-meta">${usage} assigned</span>
+              </div>
+              <button class="btn btn-sm btn-outline-danger" data-role="${r.id}">Delete</button>`;
+            rl.appendChild(item);
+          });
+
+          rl.querySelectorAll('[data-role]').forEach(b=> b.onclick = async e=>{
+            const id = e.target.getAttribute('data-role');
+            try{
+              await showConfirm('Delete this role?');
+              const confirmBtnEl = document.getElementById('confirmYes');
+              const r = await postJson('/roles/delete/'+id, {}, confirmBtnEl);
+              if(r.ok){
+                showToast('Role deleted','success');
+                loadRoles();
+              }else{
+                showToast(r.json.message||('Error deleting role: '+(r.statusText||r.status)),'danger');
+              }
+            }catch(_){ }
+          });
+        }catch(err){ showToast(err.message||'Error loading roles','danger'); }
+      }
+
+      async function loadRanks(){
+        try{
+          const res = await fetch('/ranks'); if(!res.ok) throw new Error('Failed to load ranks');
+          const list = await res.json();
+          const rl = document.getElementById('ranks-list'); rl.innerHTML='';
+          const editRank = document.getElementById('editRank'); editRank.innerHTML='';
+          const rankSelectMain = document.getElementById('rankSelect'); rankSelectMain.innerHTML = '<option value="">Rank</option>';
+          const bulk = document.getElementById('bulkRankSelect'); if(bulk) bulk.innerHTML = '<option value="">Rank...</option>';
+
+          const ranksCounter = document.getElementById('ranksCount'); if(ranksCounter) ranksCounter.textContent = `${list.length} ${list.length===1?'rank':'ranks'}`;
+
+          list.forEach(r=>{
+            const opt = document.createElement('option'); opt.value = r.name; opt.textContent = r.name; editRank.appendChild(opt);
+            const opt2 = opt.cloneNode(true); rankSelectMain.appendChild(opt2);
+            if(bulk){ const optBulk = document.createElement('option'); optBulk.value = r.name; optBulk.textContent = r.name; bulk.appendChild(optBulk); }
+
+            const usage = unitsCache.filter(u=> (u.rank||'').toLowerCase() === (r.name||'').toLowerCase()).length;
+            const item = document.createElement('div');
+            item.className = 'admin-list-item';
+            item.innerHTML = `
+              <div class="item-info">
+                <strong>${r.name}</strong>
+                <span class="item-meta">${usage} assigned</span>
+              </div>
+              <button class="btn btn-sm btn-outline-danger" data-rank="${r.id}">Delete</button>`;
+            rl.appendChild(item);
+          });
+
+          rl.querySelectorAll('[data-rank]').forEach(b=> b.onclick = async e=>{
+            const id = e.target.getAttribute('data-rank');
+            try{
+              await showConfirm('Delete this rank?');
+              const confirmBtnEl = document.getElementById('confirmYes');
+              const r = await postJson('/ranks/delete/'+id, {}, confirmBtnEl);
+              if(r.ok){
+                showToast('Rank deleted','success');
+                loadRanks();
+              }else{
+                showToast(r.json.message||('Error deleting rank: '+(r.statusText||r.status)),'danger');
+              }
+            }catch(_){ }
+          });
+        }catch(err){ showToast(err.message||'Error loading ranks','danger'); }
+      }
+
+      async function loadTrainings(){
+        try{
+          const res = await fetch('/trainings'); if(!res.ok) throw new Error('Failed to load trainings');
+          const list = await res.json(); const tl = document.getElementById('trainings-list'); tl.innerHTML=''; list.forEach(t=>{ const div = document.createElement('div'); div.className='admin-list-item'; div.innerHTML=`<div class="item-info"><strong>${t.name}</strong>${t.description ? `<span class="item-meta">${t.description}</span>` : ''}</div><button class="btn btn-sm btn-outline-danger" data-training="${t.id}">Delete</button>`; tl.appendChild(div); });
+          const trainingsCounter = document.getElementById('trainingsCount'); if(trainingsCounter) trainingsCounter.textContent = `${list.length} ${list.length===1?'course':'courses'}`;
+          const statTrainings = document.getElementById('statTrainings'); if(statTrainings) statTrainings.textContent = `Trainings: ${list.length || 0}`;
+          tl.querySelectorAll('[data-training]').forEach(b=> b.onclick = async e=>{
+            const id = e.target.getAttribute('data-training');
+            try{ await showConfirm('Delete this training?'); const confirmBtnEl = document.getElementById('confirmYes'); const r = await postJson('/trainings/delete/'+id, {}, confirmBtnEl); if(r.ok){ showToast('Training deleted','success'); loadTrainings(); } else showToast(r.json.message||('Error deleting training: '+(r.statusText||r.status)),'danger'); }catch(_){ }
+          });
+        }catch(err){ showToast(err.message||'Error loading trainings','danger'); }
+      }
+
+      async function loadUnits(){
+        try{
+          const res = await fetch('/orbat'); if(!res.ok) throw new Error('Failed to load units');
+          let data = await res.json();
+          if(data && data.members && Array.isArray(data.members)) data = data.members;
+          unitsCache = Array.isArray(data) ? data : [];
+          unitsById = new Map(unitsCache.map(u=> [u.id, u]));
+          selectedTreeIds = new Set(Array.from(selectedTreeIds).filter(id=> unitsById.has(id)));
+          expandedTreeNodes = new Set(Array.from(expandedTreeNodes).filter(id=> unitsById.has(id)));
+          lastExpandedBeforeSearch = null;
+
+          const parentBulk = document.getElementById('parentSelectBulk');
+          if(parentBulk) parentBulk.innerHTML = '<option value="">No parent</option>';
+          const parentMain = document.getElementById('parentSelectMain'); parentMain.innerHTML = '<option value="">No parent</option>';
+          const editParent = document.getElementById('editParent'); editParent.innerHTML = '<option value="">No parent</option>';
+          unitsCache.forEach(u => {
+            const opt = document.createElement('option'); opt.value = u.id; opt.textContent = `${u.name} (${u.role || 'unit'})`;
+            parentMain.appendChild(opt);
+            const opt2 = opt.cloneNode(true); editParent.appendChild(opt2);
+            if(parentBulk) parentBulk.appendChild(opt.cloneNode(true));
+          });
+
+          updateAdminStats(unitsCache);
+          const searchEl = document.getElementById('unitSearch');
+          applySearch(searchEl ? searchEl.value : '');
+          updateBulkStatus();
+        }catch(err){ showToast(err.message||'Error loading units','danger'); }
+      }
+
+      // Build a nested tree view with checkboxes for bulk operations
+      function buildTree(flat){
+        const wrap = document.getElementById('orbatTree');
+        if(!wrap) return;
+        wrap.innerHTML = '';
+        if(!Array.isArray(flat) || !flat.length){
+          const empty = document.createElement('div');
+          empty.className = 'small-muted px-2 py-3';
+          empty.textContent = 'No units yet. Add members to see the structure.';
+          wrap.appendChild(empty);
+          return;
+        }
+
+        const map = new Map();
+        flat.forEach(n=> map.set(n.id, Object.assign({}, n, { children: [] })));
+        const roots = [];
+        map.forEach(node=>{
+          if(node.parent_id && map.has(node.parent_id)) map.get(node.parent_id).children.push(node);
+          else roots.push(node);
+        });
+
+        roots.sort((a,b)=> (a.name||'').localeCompare(b.name||''));
+        map.forEach(node=> node.children.sort((a,b)=> (a.name||'').localeCompare(b.name||'')));
+
+        if(!expandedTreeNodes.size){
+          roots.forEach(r=> expandedTreeNodes.add(r.id));
+        }
+
+        const frag = document.createDocumentFragment();
+
+        function createNode(node, depth){
+          const li = document.createElement('li');
+          li.className = 'tree-node';
+          li.setAttribute('data-uid', node.id);
+          li.setAttribute('data-depth', depth);
+          li.style.setProperty('--depth', depth);
+
+          const children = node.children || [];
+          const hasChildren = children.length > 0;
+          const expanded = depth === 0 || expandedTreeNodes.has(node.id);
+          const isStructure = !(node.role && node.role.trim()) && !(node.rank && node.rank.trim());
+          const parent = node.parent_id ? unitsById.get(node.parent_id) : null;
+          const metaParts = [];
+          if(node.rank) metaParts.push(node.rank);
+          if(node.role) metaParts.push(node.role);
+          const metaText = metaParts.length ? metaParts.join(' | ') : (isStructure ? 'Structure node' : 'Role pending');
+          const assignmentText = parent ? `Parent: ${parent.name}` : 'Not assigned';
+          const tags = [];
+          if(isStructure) tags.push('<span class="tree-badge structure">Structure</span>');
+          if(node.role) tags.push(`<span class="tree-badge">${node.role}</span>`);
+          if(node.rank) tags.push(`<span class="tree-badge">${node.rank}</span>`);
+
+          li.innerHTML = `
+            <div class="tree-row" data-depth="${depth}">
+              ${hasChildren ? `<button class="tree-toggle" data-toggle="${node.id}" aria-expanded="${expanded}" aria-label="${expanded ? 'Collapse' : 'Expand'}">${expanded ? 'v' : '>'}</button>` : '<span class="tree-spacer"></span>'}
+              <input type="checkbox" data-uid="${node.id}" ${selectedTreeIds.has(node.id) ? 'checked' : ''}>
+              <div class="tree-label">
+                <span class="tree-name">${node.name || 'Unnamed'}</span>
+                <span class="tree-meta">${metaText}</span>
+                <span class="tree-meta">${assignmentText}</span>
+                ${node.group_name ? `<span class="tree-meta">Group: ${node.group_name}</span>` : ''}
+                ${tags.length ? `<div class="tree-tags">${tags.join('')}</div>` : ''}
+              </div>
+              ${hasChildren ? `<span class="tree-count">${children.length} child${children.length===1?'':'ren'}</span>` : ''}
+              <div class="admin-actions"><button class="btn btn-sm btn-outline-primary btn-edit" data-id="${node.id}">Edit</button></div>
+            </div>`;
+
+          if(hasChildren && expanded){
+            const ul = document.createElement('ul');
+            children.forEach(ch=> ul.appendChild(createNode(ch, depth+1)));
+            li.appendChild(ul);
+          }
+          return li;
+        }
+
+        roots.forEach(root=> frag.appendChild(createNode(root, 0)));
+        wrap.appendChild(frag);
+
+        wrap.querySelectorAll('.tree-toggle').forEach(btn=> btn.addEventListener('click', e=>{
+          const id = parseInt(btn.getAttribute('data-toggle'),10);
+          if(isNaN(id)) return;
+          if(expandedTreeNodes.has(id)) expandedTreeNodes.delete(id);
+          else expandedTreeNodes.add(id);
+          buildTree(flat);
+          updateBulkStatus();
+        }));
+
+        wrap.querySelectorAll('input[type=checkbox]').forEach(cb=> cb.addEventListener('change', updateBulkStatus));
+        wrap.querySelectorAll('.btn-edit').forEach(b=> b.onclick = async e=>{
+          const id = e.target.getAttribute('data-id');
+          const res = await fetch('/orbat/member/'+id);
+          if(!res.ok){ showToast('Unit not found','danger'); return; }
+          const u = await res.json();
+          openEdit(u);
+        });
+      }
+
+      // helper to collect checked ids from the tree
+      function getCheckedIds(){ return Array.from(selectedTreeIds); }
+
+      document.getElementById('treeSelectAll').onclick = ()=>{
+        document.querySelectorAll('#orbatTree input[type=checkbox]').forEach(cb=> cb.checked = true);
+        updateBulkStatus();
+      };
+
+      document.getElementById('treeClearSelection').onclick = ()=>{
+        document.querySelectorAll('#orbatTree input[type=checkbox]').forEach(cb=> cb.checked = false);
+        updateBulkStatus();
+      };
+
+  const unitSearchInput = document.getElementById('unitSearch');
+  if(unitSearchInput){ unitSearchInput.addEventListener('input', e=> applySearch(e.target.value)); }
+  document.getElementById('btnRefresh').onclick = async ()=>{
+        await loadUnits();
+        await Promise.all([loadRoles(), loadTrainings(), loadRanks()]);
+        showToast('Refreshing data...', 'secondary', 1800);
+      };
+      document.getElementById('btnExportJson').onclick = exportJson;
+      document.getElementById('btnExportCsv').onclick = exportCsv;
+
+      // bulk handlers
+      document.getElementById('btnBulkSetParent').onclick = async ()=>{
+        const ids = getCheckedIds(); if(!ids.length) return showToast('Select at least one unit','danger'); const parent = document.getElementById('parentSelectBulk').value || null;
+        try{ await showConfirm('Set parent for '+ids.length+' unit(s)?'); const btn = document.getElementById('confirmYes'); const r = await postJson('/orbat/assign', { ids: ids.map(x=>parseInt(x)), parent_id: parent ? parseInt(parent) : null }, btn); if(r.ok){ showToast('Parent updated','success'); await loadUnits(); } else showToast(r.json.message||'Error','danger'); }catch(_){ }
+      }
+
+      document.getElementById('btnBulkSetRole').onclick = async ()=>{
+        const ids = getCheckedIds(); if(!ids.length) return showToast('Select at least one unit','danger'); const role = document.getElementById('bulkRoleSelect').value; if(!role) return showToast('Select a role','danger');
+        try{ await showConfirm('Set role for '+ids.length+' unit(s)?'); const btn = document.getElementById('confirmYes'); const r = await postJson('/orbat/assign', { ids: ids.map(x=>parseInt(x)), role }, btn); if(r.ok){ showToast('Role assigned','success'); await loadUnits(); await loadRoles(); } else showToast(r.json.message||'Error','danger'); }catch(_){ }
+      }
+
+      document.getElementById('btnBulkPromote').onclick = async ()=>{
+        const ids = getCheckedIds(); if(!ids.length) return showToast('Select at least one unit','danger'); const rank = document.getElementById('bulkRankSelect').value; if(!rank) return showToast('Select a rank','danger');
+        try{ await showConfirm('Promote '+ids.length+' unit(s) to '+rank+'?'); const btn = document.getElementById('confirmYes'); const r = await postJson('/orbat/promote', { ids: ids.map(x=>parseInt(x)), rank }, btn); if(r.ok){ showToast('Promoted','success'); await loadUnits(); await loadRanks(); } else showToast(r.json.message||'Error','danger'); }catch(_){ }
+      }
+
+      document.getElementById('addForm').onsubmit = async (e)=>{
+        e.preventDefault();
+        const f = new FormData(e.target); const body = {};
+        f.forEach((v,k)=>{ if(v) body[k]=v });
+        // validation
+        if(!body.name){ showToast('Name is required','danger'); return; }
+        // normalize empty parent
+        if(!body.parent_id) body.parent_id = null;
+        const submitBtn = e.submitter || e.target.querySelector('button[type=submit], button');
+        const r = await postJson('/orbat/add', body, submitBtn);
+        if(r.ok){
+          showToast('Unit added','success');
+          e.target.reset();
+          await loadUnits();
+          await Promise.all([loadRoles(), loadRanks()]);
+        } else {
+          showToast(r.json.message||'Add failed','danger');
+        }
+      }
+
+      function openEdit(u){
+        const form = document.getElementById('editForm');
+        form.id.value = u.id;
+        form.name.value = u.name || '';
+        form.role.value = u.role || '';
+        form.group_name.value = u.group_name || '';
+        form.parent_id.value = u.parent_id || '';
+        form.specialisations.value = Array.isArray(u.specialisations) ? u.specialisations.join(', ') : (u.specialisations || '');
+        form.profile.value = u.profile || '';
+        form.rank.value = u.rank || '';
+
+        const editParent = document.getElementById('editParent');
+        editParent.innerHTML = '<option value="">No parent</option>';
+        unitsCache.filter(item=> item.id !== u.id).forEach(item=>{
+          const opt = document.createElement('option');
+          opt.value = item.id;
+          opt.textContent = `${item.name} (${item.role || 'unit'})`;
+          if(item.id === u.parent_id) opt.selected = true;
+          editParent.appendChild(opt);
+        });
+
+        const tc = document.getElementById('trainings-checks');
+        tc.innerHTML = '';
+        fetch('/trainings').then(r=> r.json()).then(list=>{
+          tc.innerHTML = '';
+          list.forEach(t=>{
+            const checked = (u.trainings || []).some(x=> x && x.id == t.id);
+            const wrapper = document.createElement('div');
+            wrapper.className = 'form-check';
+            const inputId = `training-${t.id}`;
+            wrapper.innerHTML = `
+              <input class="form-check-input" type="checkbox" name="training" value="${t.id}" id="${inputId}" ${checked ? 'checked' : ''}>
+              <label class="form-check-label" for="${inputId}">${t.name}${t.description ? `<span class="d-block small-muted">${t.description}</span>` : ''}</label>`;
+            tc.appendChild(wrapper);
+          });
+          if(!list.length){
+            const empty = document.createElement('div');
+            empty.className = 'small-muted';
+            empty.textContent = 'No trainings defined yet.';
+            tc.appendChild(empty);
+          }
+        }).catch(()=>{
+          const empty = document.createElement('div');
+          empty.className = 'small-muted';
+          empty.textContent = 'Failed to load trainings.';
+          tc.appendChild(empty);
+        });
+
+        editModal.show();
+      }
+
+      document.getElementById('editForm').onsubmit = async (e)=>{
+        e.preventDefault(); const f = new FormData(e.target); const body = {}; f.forEach((v,k)=>{ if(v!==null && k !== 'training') body[k]=v });
+        // collect trainings
+        const trainings = [];
+        document.querySelectorAll('#trainings-checks input[name=training]').forEach(cb=>{ if(cb.checked) trainings.push(parseInt(cb.value)); });
+        body['trainings'] = trainings;
+        const id = body.id; delete body.id;
+        const submitBtn = e.submitter || editModalEl.querySelector('button[type=submit]');
+        const r = await postJson('/orbat/edit/'+id, body, submitBtn);
+        if(r.ok){
+          showToast('Member updated','success');
+          editModal.hide();
+          await loadUnits();
+          await Promise.all([loadRoles(), loadRanks()]);
+        } else {
+          showToast(r.json.message||'Update failed','danger');
+        }
+      }
+    </script>
+  </body>
+</html>

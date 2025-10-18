@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Steel Legion — People</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body class="bg-dark text-light">
+    <nav class="sl-navbar mb-4">
+      <div class="container-fluid">
+        <a class="sl-brand" href="/">
+          <img class="sl-brand-logo" src="/static/images/steel-legion-logo.svg" alt="Steel Legion insignia">
+          <div class="sl-brand-text">
+            <span class="sl-brand-title">Steel Legion</span>
+            <span class="sl-brand-subtitle">Operational Command</span>
+          </div>
+        </a>
+        <div class="sl-nav-links">
+          <a class="sl-nav-link" href="/">ORBAT</a>
+          <a class="sl-nav-link active" href="/people">Roster</a>
+          <a class="sl-nav-link" href="/admin">Admin</a>
+        </div>
+      </div>
+    </nav>
+    <div class="container py-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="mb-0">Roster</h1>
+        <div class="people-count" id="peopleCount">Loading…</div>
+      </div>
+
+      <div class="people-toolbar">
+        <input id="peopleSearch" class="form-control form-control-sm" placeholder="Search name, role, rank">
+        <button id="devOpen1" class="btn btn-sm btn-outline-light">Dev: Open member #1</button>
+        <div class="btn-group btn-group-sm view-toggle" id="peopleViewToggle" role="group" aria-label="Roster view">
+          <button type="button" class="btn btn-outline-light active" data-view="active">Active slots</button>
+          <button type="button" class="btn btn-outline-light" data-view="vacant">Vacancies</button>
+          <button type="button" class="btn btn-outline-light" data-view="all">Full listing</button>
+        </div>
+      </div>
+
+      <div class="filter-bar" id="peopleFilterBar">
+        <div class="filter-field">
+          <label for="peopleFilterGroup">Group</label>
+          <select id="peopleFilterGroup" class="form-select form-select-sm">
+            <option value="">All groups</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="peopleFilterRole">Role</label>
+          <select id="peopleFilterRole" class="form-select form-select-sm">
+            <option value="">All roles</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="peopleFilterRank">Rank</label>
+          <select id="peopleFilterRank" class="form-select form-select-sm">
+            <option value="">All ranks</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="peopleFilterStatus">Status</label>
+          <select id="peopleFilterStatus" class="form-select form-select-sm">
+            <option value="">All statuses</option>
+            <option value="active">Active slots</option>
+            <option value="vacant">Vacancies</option>
+            <option value="pending">Pending</option>
+            <option value="closed">Closed</option>
+          </select>
+        </div>
+        <div class="ms-auto">
+          <button id="peopleClearFilters" class="btn btn-sm btn-outline-light btn-clear">Clear filters</button>
+        </div>
+      </div>
+
+      <div id="peopleList" class="people-grid">
+        <p class="text-muted">Loading…</p>
+      </div>
+      <div id="peopleEmpty" class="empty-state d-none">No personnel match the current filters.</div>
+    </div>
+
+    <!-- Member modal (reuse the same modal behaviour as index) -->
+    <div class="modal fade" id="memberModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content bg-dark text-light">
+          <div class="modal-header">
+            <h5 class="modal-title" id="memberModalTitle">Member</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body" id="memberModalBody">Loading…</div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            <a id="memberModalAdmin" class="btn btn-primary" href="/admin">Open Admin</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      function parseRawTags(item){
+        if(!item) return [];
+        if(Array.isArray(item.specialisations)) return item.specialisations;
+        if(!item.specialisations) return [];
+        return String(item.specialisations).split(',').map(s=>s.trim()).filter(Boolean);
+      }
+
+      function deriveSlotMeta(item){
+        const rawTags = parseRawTags(item);
+        const statusTag = rawTags.find(tag => tag.toLowerCase().startsWith('status:'));
+        const statusValue = statusTag ? statusTag.split(':')[1]?.trim().toLowerCase() : '';
+        const labelMap = {
+          filled: 'Active',
+          open: 'Vacant',
+          pending: 'Pending',
+          closed: 'Closed',
+          structure: 'Structure'
+        };
+        const classMap = {
+          filled: 'active',
+          open: 'vacant',
+          pending: 'pending',
+          closed: 'closed',
+          structure: 'structure'
+        };
+        const detailMap = {
+          filled: 'Assigned billet',
+          open: 'Slot available',
+          pending: 'Awaiting confirmation',
+          closed: 'Archived slot',
+          structure: 'Structure node'
+        };
+        const structureTag = rawTags.some(tag => tag.toLowerCase() === 'structure node');
+        let normalized = statusValue;
+        if(!normalized){
+          if(structureTag || (!item.role && !item.rank)) normalized = 'structure';
+          else normalized = 'filled';
+        }
+        const isStructure = normalized === 'structure';
+        const isVacant = normalized === 'open';
+        const isPending = normalized === 'pending';
+        const isClosed = normalized === 'closed';
+        const isActive = normalized === 'filled';
+        return {
+          statusKey: normalized,
+          statusLabel: labelMap[normalized] || 'Active',
+          statusClass: classMap[normalized] || 'active',
+          statusDetail: detailMap[normalized] || 'Assigned billet',
+          isStructure,
+          isVacant,
+          isPending,
+          isClosed,
+          isActive
+        };
+      }
+
+      function matchesRosterView(statusKey, mode){
+        if(mode === 'all') return statusKey !== 'structure';
+        if(mode === 'active') return statusKey === 'filled';
+        if(mode === 'vacant') return statusKey === 'open' || statusKey === 'pending';
+        return true;
+      }
+
+      async function loadPeople(){
+        const list = document.getElementById('peopleList');
+        const countEl = document.getElementById('peopleCount');
+        const emptyState = document.getElementById('peopleEmpty');
+        const search = document.getElementById('peopleSearch');
+        const groupSelect = document.getElementById('peopleFilterGroup');
+        const roleSelect = document.getElementById('peopleFilterRole');
+        const rankSelect = document.getElementById('peopleFilterRank');
+        const statusSelect = document.getElementById('peopleFilterStatus');
+        const clearBtn = document.getElementById('peopleClearFilters');
+        const viewToggle = document.getElementById('peopleViewToggle');
+        const viewState = { mode: 'active' };
+
+        const res = await fetch('/orbat');
+        let data = await res.json();
+        if(data && data.members && Array.isArray(data.members)) data = data.members;
+        list.innerHTML = '';
+        if(!Array.isArray(data) || !data.length){
+          countEl.textContent = '0 slots';
+          list.innerHTML = '<p class="text-muted">No personnel found.</p>';
+          return;
+        }
+
+        const groupSet = new Set();
+        const roleSet = new Set();
+        const rankSet = new Set();
+        let totalCards = 0;
+
+  const humanize = str => str ? str.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()) : '';
+
+  const createCard = (member, meta)=>{
+          const card = document.createElement('div'); card.className = 'person-card';
+          card.dataset.group = (member.group_name || 'ungrouped').toLowerCase();
+          card.dataset.role = (member.role || '').toLowerCase();
+          card.dataset.rank = (member.rank || '').toLowerCase();
+          card.dataset.slotStatus = meta.statusKey;
+
+          const header = document.createElement('div'); header.className = 'header';
+          const avatar = document.createElement('div'); avatar.className = 'avatar';
+          avatar.textContent = (member.name || '?').trim().charAt(0) || '?';
+          header.appendChild(avatar);
+
+          const headMeta = document.createElement('div'); headMeta.className = 'flex-grow-1';
+          const nameEl = document.createElement('div'); nameEl.className = 'name';
+          nameEl.innerHTML = `${member.name || 'Unknown'} ${member.rank ? `<span class="rank-badge ms-1">${member.rank}</span>` : ''}`;
+          const metaEl = document.createElement('div'); metaEl.className = 'meta';
+          metaEl.innerHTML = `${member.role || '<span class="text-muted">Unassigned</span>'} · ${humanize(member.group_name || 'Ungrouped')}`;
+          headMeta.appendChild(nameEl); headMeta.appendChild(metaEl);
+          header.appendChild(headMeta);
+
+          const statusChip = document.createElement('span');
+          statusChip.className = `status-chip ${meta.statusClass}`.trim();
+          statusChip.textContent = meta.statusLabel;
+          statusChip.title = meta.statusDetail;
+          header.appendChild(statusChip);
+
+          card.appendChild(header);
+
+          if(member.specialisations){
+            const badges = document.createElement('div'); badges.className = 'badges';
+            member.specialisations.split(',').map(s=>s.trim()).filter(label=> label && !label.toLowerCase().startsWith('status:')).forEach(label=>{
+              const chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = label;
+              badges.appendChild(chip);
+            });
+            card.appendChild(badges);
+          }
+
+          const actions = document.createElement('div'); actions.className = 'actions';
+          const viewBtn = document.createElement('button'); viewBtn.className = 'btn btn-sm btn-outline-light btn-profile';
+          viewBtn.textContent = 'View Profile'; viewBtn.setAttribute('data-id', member.id);
+          actions.appendChild(viewBtn);
+          card.appendChild(actions);
+          return card;
+        };
+
+        data.forEach(member => {
+          const meta = deriveSlotMeta(member);
+          if(meta.isStructure) return;
+          groupSet.add(member.group_name || 'ungrouped');
+          if(member.role) roleSet.add(member.role);
+          if(member.rank) rankSet.add(member.rank);
+          const card = createCard(member, meta);
+          list.appendChild(card);
+          totalCards += 1;
+        });
+
+        if(!totalCards){
+          countEl.textContent = '0 slots';
+          list.innerHTML = '<p class="text-muted">No roster entries available.</p>';
+          return;
+        }
+
+        countEl.textContent = `${totalCards} slot${totalCards===1?'':'s'}`;
+
+        const populateSelect = (select, values, opts={})=>{
+          if(!select) return;
+          const sorted = Array.from(values).sort((a,b)=>a.localeCompare(b));
+          sorted.forEach(val => {
+            const opt = document.createElement('option');
+            opt.value = opts.valueFormatter ? opts.valueFormatter(val) : val;
+            opt.textContent = opts.labelFormatter ? opts.labelFormatter(val) : val;
+            select.appendChild(opt);
+          });
+        };
+
+        populateSelect(groupSelect, groupSet, { valueFormatter: v=> (v || 'ungrouped').toLowerCase(), labelFormatter: humanize });
+        populateSelect(roleSelect, roleSet);
+        populateSelect(rankSelect, rankSet);
+
+        function applyFilters(){
+          const query = search.value.trim().toLowerCase();
+          const groupVal = groupSelect.value.toLowerCase();
+          const roleVal = roleSelect.value.toLowerCase();
+          const rankVal = rankSelect.value.toLowerCase();
+          const statusVal = statusSelect.value.toLowerCase();
+          const mode = viewState.mode;
+          let visibleCount = 0;
+
+          list.querySelectorAll('.person-card').forEach(card => {
+            let visible = true;
+            const slotStatus = card.dataset.slotStatus || 'filled';
+            if(query && !card.textContent.toLowerCase().includes(query)) visible = false;
+            if(visible && groupVal && card.dataset.group !== groupVal) visible = false;
+            if(visible && roleVal && card.dataset.role !== roleVal) visible = false;
+            if(visible && rankVal && card.dataset.rank !== rankVal) visible = false;
+            if(visible && !matchesRosterView(slotStatus, mode)) visible = false;
+            if(visible && statusVal){
+              if(statusVal === 'active') visible = slotStatus === 'filled';
+              else if(statusVal === 'vacant') visible = slotStatus === 'open' || slotStatus === 'pending';
+              else if(statusVal === 'pending') visible = slotStatus === 'pending';
+              else if(statusVal === 'closed') visible = slotStatus === 'closed';
+            }
+            card.style.display = visible ? '' : 'none';
+            if(visible) visibleCount++;
+          });
+
+          if(countEl) countEl.textContent = `${visibleCount} of ${totalCards} slot${totalCards===1?'':'s'}`;
+          if(emptyState) emptyState.classList.toggle('d-none', visibleCount > 0);
+        }
+
+        search.addEventListener('input', applyFilters);
+        groupSelect.addEventListener('change', applyFilters);
+        roleSelect.addEventListener('change', applyFilters);
+        rankSelect.addEventListener('change', applyFilters);
+        statusSelect.addEventListener('change', applyFilters);
+        if(viewToggle){
+          viewToggle.addEventListener('click', ev => {
+            const btn = ev.target.closest && ev.target.closest('button[data-view]');
+            if(!btn) return;
+            const mode = btn.getAttribute('data-view');
+            if(!mode || mode === viewState.mode) return;
+            viewState.mode = mode;
+            Array.from(viewToggle.querySelectorAll('button')).forEach(b => b.classList.toggle('active', b === btn));
+            applyFilters();
+          });
+        }
+        clearBtn.addEventListener('click', ()=>{
+          search.value = '';
+          groupSelect.value = '';
+          roleSelect.value = '';
+          rankSelect.value = '';
+          statusSelect.value = '';
+          applyFilters();
+        });
+
+        list.addEventListener('click', ev => {
+          const btn = ev.target.closest && ev.target.closest('.btn-profile');
+          if(btn){ ev.preventDefault(); openMemberModal(btn.getAttribute('data-id')); }
+        });
+
+        applyFilters();
+
+        document.getElementById('devOpen1').onclick = ()=> openMemberModal(1);
+      }
+
+      async function openMemberModal(id){
+        const modalEl = document.getElementById('memberModal');
+        const body = document.getElementById('memberModalBody');
+        const title = document.getElementById('memberModalTitle');
+        title.textContent = 'Loading…'; body.innerHTML = 'Loading…';
+        const bs = new bootstrap.Modal(modalEl);
+        bs.show();
+        try{
+          const res = await fetch('/orbat/member/'+id);
+          if(!res.ok){ body.textContent = 'Member not found'; title.textContent = 'Error'; return; }
+          const js = await res.json();
+          title.textContent = js.name;
+          const div = document.createElement('div');
+          div.innerHTML = `<div class="mb-2"><strong>Role:</strong> ${js.role||''}</div><div class="mb-2"><strong>Group:</strong> ${js.group_name||''}</div><div class="mb-2"><strong>Placed:</strong> <span title='${js.placed_at||''}'>${js.placed_at? new Date(js.placed_at).toLocaleString():'Not placed'}</span></div>`;
+          if(js.specialisations){
+            const spec = document.createElement('div'); spec.className = 'mb-2';
+            js.specialisations.split(',').map(s=>s.trim()).filter(Boolean).forEach(tag=>{
+              const chip = document.createElement('span'); chip.className = 'chip me-1'; chip.textContent = tag; spec.appendChild(chip);
+            });
+            div.appendChild(spec);
+          }
+          const tb = document.createElement('div'); tb.className='mt-3'; tb.innerHTML = '<h5>Trainings</h5>';
+          const table = document.createElement('table'); table.className='table table-dark table-striped';
+          const thead = document.createElement('thead'); thead.innerHTML = '<tr><th>Name</th><th>Status</th><th>Completed</th></tr>'; table.appendChild(thead);
+          const tbody = document.createElement('tbody');
+          (js.trainings||[]).forEach(t=>{
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${t.name}</td><td>${t.completed_at? '<span class="badge bg-success">Completed</span>':'<span class="badge bg-secondary">Pending</span>'}</td><td>${t.completed_at? new Date(t.completed_at).toLocaleString():''}</td>`;
+            tbody.appendChild(tr);
+          });
+          table.appendChild(tbody); tb.appendChild(table); div.appendChild(tb);
+          body.innerHTML = ''; body.appendChild(div);
+          document.getElementById('memberModalAdmin').href = '/admin?member='+js.id;
+        }catch(err){ body.textContent = 'Error loading member: '+err.message; title.textContent = 'Error'; }
+      }
+
+      window.openMemberModal = function(id){ try{ return openMemberModal(id); }catch(e){ console.error('openMemberModal error', e); }};
+      loadPeople();
+    </script>
+  </body>
+</html>

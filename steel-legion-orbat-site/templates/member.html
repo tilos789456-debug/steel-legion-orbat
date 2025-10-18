@@ -1,0 +1,133 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Member</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body class="bg-dark text-light">
+    <nav class="sl-navbar mb-4">
+      <div class="container-fluid">
+        <a class="sl-brand" href="/">
+          <img class="sl-brand-logo" src="/static/images/steel-legion-logo.svg" alt="Steel Legion insignia">
+          <div class="sl-brand-text">
+            <span class="sl-brand-title">Steel Legion</span>
+            <span class="sl-brand-subtitle">Operational Command</span>
+          </div>
+        </a>
+        <div class="sl-nav-links">
+          <a class="sl-nav-link" href="/">ORBAT</a>
+          <a class="sl-nav-link" href="/people">Roster</a>
+          <a class="sl-nav-link" href="/admin">Admin</a>
+        </div>
+      </div>
+    </nav>
+    <div class="container py-4">
+      <div id="toast-container" style="position:fixed;top:1rem;right:1rem;z-index:1080"></div>
+      <div id="member-area">Loading…</div>
+    </div>
+
+    <script>
+      // lightweight toast helper for this page
+      function showToast(msg, type='info', timeout=3500){
+        const wrap = document.getElementById('toast-container');
+        if(!wrap) return; const el = document.createElement('div'); el.className = 'toast align-items-center text-bg-'+(type==='danger'?'danger':(type==='success'?'success':'secondary'))+' border-0'; el.role='alert'; el.ariaLive='assertive'; el.ariaAtomic='true'; el.style.minWidth='220px'; el.innerHTML = `<div class="d-flex"><div class="toast-body">${msg}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div>`; wrap.appendChild(el); const bs = new bootstrap.Toast(el, {delay: timeout}); bs.show(); el.addEventListener('hidden.bs.toast', ()=> el.remove());
+      }
+      function formatDateAgo(iso){
+        if(!iso) return 'Not placed';
+        const then = new Date(iso);
+        if(isNaN(then)) return 'Invalid date';
+        const now = new Date();
+        const diff = Math.floor((now - then)/1000);
+        const days = Math.floor(diff/86400);
+        const hours = Math.floor((diff%86400)/3600);
+        const mins = Math.floor((diff%3600)/60);
+        if(days) return days+'d '+hours+'h ago';
+        if(hours) return hours+'h '+mins+'m ago';
+        return mins+'m ago';
+      }
+
+      function mkChip(text){
+        const s = document.createElement('span'); s.className='chip me-1'; s.textContent = text; return s;
+      }
+
+      async function load(){
+        const res = await fetch(location.pathname.replace('/member/','/orbat/member/'));
+        if(!res.ok){ document.getElementById('member-area').textContent='Member not found'; return; }
+        const js = await res.json();
+        const area = document.getElementById('member-area');
+        area.innerHTML = '';
+
+        // Header
+        const header = document.createElement('div'); header.className='d-flex align-items-center mb-3';
+        const h = document.createElement('h1'); h.className='me-3'; h.textContent = js.name;
+        header.appendChild(h);
+  const rb = document.createElement('span'); rb.className = 'rank-badge-large ms-2'; rb.textContent = js.rank || 'Unranked'; if(!js.rank) rb.classList.add('fallback'); header.appendChild(rb);
+        area.appendChild(header);
+
+        // meta row
+        const meta = document.createElement('div'); meta.className='mb-3';
+        meta.innerHTML = `<div><strong>Role:</strong> ${js.role||''}</div><div><strong>Group:</strong> ${js.group_name||''}</div><div><strong>Placed:</strong> <span title='${js.placed_at||''}'>${formatDateAgo(js.placed_at)}</span></div>`;
+        area.appendChild(meta);
+
+        // specialisations chips
+        if(js.specialisations){
+          const sp = document.createElement('div'); sp.className='mb-3'; sp.appendChild(document.createTextNode('Specialisations: '));
+          js.specialisations.split(',').map(s=>s.trim()).filter(Boolean).forEach(t=> sp.appendChild(mkChip(t)));
+          area.appendChild(sp);
+        }
+
+        // profile
+        if(js.profile){ const p = document.createElement('div'); p.className='mb-3'; p.innerHTML = `<h5>Profile</h5><p>${js.profile}</p>`; area.appendChild(p); }
+
+        // trainings table
+        const trainings = js.trainings || [];
+        const tbWrap = document.createElement('div'); tbWrap.innerHTML = '<h5>Trainings</h5>';
+        const table = document.createElement('table'); table.className='table table-dark table-striped';
+        const thead = document.createElement('thead'); thead.innerHTML = '<tr><th>Name</th><th>Status</th><th>Completed</th></tr>'; table.appendChild(thead);
+        const tbody = document.createElement('tbody');
+        trainings.forEach(t=>{
+          const tr = document.createElement('tr');
+          const statusHtml = t.completed_at? '<span class="badge bg-success">Completed</span>':'<span class="badge bg-secondary">Pending</span>';
+          const completedAt = t.completed_at? new Date(t.completed_at).toLocaleString() : '';
+          tr.innerHTML = `<td>${t.name}</td><td>${statusHtml}</td><td>${completedAt}</td>`;
+          // quick actions cell
+          const tdActions = document.createElement('td');
+          tdActions.className = 'text-end';
+          const btnAssign = document.createElement('button'); btnAssign.className='btn btn-sm btn-outline-success me-1'; btnAssign.textContent = 'Mark Done';
+          const btnClear = document.createElement('button'); btnClear.className='btn btn-sm btn-outline-warning'; btnClear.textContent = 'Clear';
+          btnAssign.onclick = async ()=>{
+            btnAssign.disabled = true; btnAssign._spinner = document.createElement('span'); btnAssign._spinner.className='btn-spinner'; btnAssign.appendChild(btnAssign._spinner);
+            try{
+              const payload = { member_id: js.id, training_id: t.id, completed_at: new Date().toISOString() };
+              const headers = sessionStorage.getItem('ORBAT_TOKEN') ? { 'Content-Type':'application/json', 'Authorization': sessionStorage.getItem('ORBAT_TOKEN') } : { 'Content-Type':'application/json' };
+              const res = await fetch('/trainings/assign', { method:'POST', headers, body: JSON.stringify(payload) });
+              if(!res.ok) throw new Error('Save failed');
+              await load();
+              }catch(err){ showToast && showToast('Error: '+err.message,'danger'); }
+            finally{ if(btnAssign._spinner) btnAssign._spinner.remove(); btnAssign.disabled=false; }
+          };
+          btnClear.onclick = async ()=>{
+            btnClear.disabled = true; btnClear._spinner = document.createElement('span'); btnClear._spinner.className='btn-spinner'; btnClear.appendChild(btnClear._spinner);
+            try{
+              const payload = { member_id: js.id, training_id: t.id, completed_at: null };
+              const headers = sessionStorage.getItem('ORBAT_TOKEN') ? { 'Content-Type':'application/json', 'Authorization': sessionStorage.getItem('ORBAT_TOKEN') } : { 'Content-Type':'application/json' };
+              const res = await fetch('/trainings/assign', { method:'POST', headers, body: JSON.stringify(payload) });
+              if(!res.ok) throw new Error('Clear failed');
+              await load();
+            }catch(err){ showToast && showToast('Error: '+err.message,'danger'); }
+            finally{ if(btnClear._spinner) btnClear._spinner.remove(); btnClear.disabled=false; }
+          };
+          tdActions.appendChild(btnAssign); tdActions.appendChild(btnClear);
+          tr.appendChild(tdActions);
+          tbody.appendChild(tr);
+        })
+        table.appendChild(tbody); tbWrap.appendChild(table); area.appendChild(tbWrap);
+      }
+      load();
+    </script>
+      <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    </body>
+  </html>
